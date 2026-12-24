@@ -294,6 +294,17 @@
       }
     });
 
+    // Phones: the county jump stays, other conditions fold so the heatmap starts on the first screen.
+    var fold = doc.createElement("button");
+    fold.type = "button"; fold.className = "btn btn-sm spectrum-fold"; fold.textContent = "篩選與排序";
+    fold.setAttribute("aria-expanded", "false");
+    controls.classList.add("is-folded");
+    controls.insertBefore(fold, controls.firstChild);
+    fold.addEventListener("click", function () {
+      var open = !controls.classList.toggle("is-folded");
+      fold.setAttribute("aria-expanded", String(open));
+      fold.textContent = open ? "收合" : "篩選與排序";
+    });
     var jump = doc.getElementById("spectrum-city");
     if (jump) {
       MO.qs(".spectrum-jump", controls).hidden = false;

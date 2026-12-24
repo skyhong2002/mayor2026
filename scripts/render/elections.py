@@ -121,6 +121,19 @@ def _district(d: dict[str, Any], heading_level: int = 2) -> str:
     )
 
 
+def _pending(county: str) -> dict[str, int]:
+    """Race label → registered candidates whose number announcement is still missing."""
+    report = S.read_json(S.SITE_ROOT / "api" / "elections" / "2026" / "reconciliation.json", {}) or {}
+    index = S.read_json(S.SITE_ROOT / "api" / "elections" / "2026" / "index.json", {}) or {}
+    labels = {c["id"]: _category_label(c) for c in index.get("categories") or []}
+    out: dict[str, int] = {}
+    for issue in report.get("issues") or []:
+        if issue.get("status") == "pending-source" and issue.get("county") == county:
+            label = labels.get(issue.get("category"), issue.get("category") or "")
+            out[label] = out.get(label, 0) + 1
+    return out
+
+
 def _notice_untracked(has_tracked: bool) -> str:
     return ('<details class="el-note"><summary>名單與資料說明</summary><p>號次與推薦政黨依選委會公告整理。'
             '「官方貼文」連至已追蹤的社群資料，其他候選人目前僅提供公告名單。'
@@ -154,8 +167,12 @@ def render_hub(index: dict[str, Any]) -> None:
         if not c["count"]:
             return (f'<div class="card county-card is-pending" aria-label="{S.esc(c["label"])}，公告整理中"><p class="card-title">{S.esc(c["label"])}</p>'
                     '<p class="card-meta">號次公告整理中</p></div>')
+        gaps = _pending(c["id"])
+        # A handful of single gaps stays in the county page; whole missing races are flagged here.
+        missing = sum(gaps.values())
+        flag = (f'<p class="county-gap">尚缺 {missing:,} 人的號次公告</p>' if missing >= 10 else "")
         return (f'<a class="card county-card" href="{S.esc(c["path"])}"><p class="card-title">{S.esc(c["label"])}</p>'
-                f'<p class="card-meta">{c["count"]:,} 人 · {len(c["categories"])} 職位</p></a>')
+                f'<p class="card-meta">{c["count"]:,} 人 · {len(c["categories"])} 職位</p>{flag}</a>')
 
     rec = index["reconciliation"]
     rec_note = ""
@@ -190,6 +207,7 @@ def render_county(county: dict[str, Any]) -> int:
     path = f"/elections/{c['id']}/"
     crumbs = [("候選人名單", "/elections/"), (c["label"], None)]
     cards = []
+    gaps = _pending(c["id"])
     for cat in county["categories"]:
         towns = [g for g in cat["groups"] if g["key"]]
         sub = f"{len(towns)} 個鄉鎮市區・" if towns else ""
@@ -199,6 +217,8 @@ def render_county(county: dict[str, Any]) -> int:
         _crumbs(crumbs)
         + S.page_head(f"{c['label']}候選人", f"已取得號次公告 <b>{county['count']:,}</b> 位。選擇職位，查看名單。")
         + _freshness(county.get("generatedAt")) + _search_box(f"姓名、選舉區或村里", c["id"])
+        + (f'<div class="notice county-notice" data-tone="warn"><p><strong>這份名單還不完整。</strong>尚未取得號次公告：'
+           + "、".join(f"{S.esc(k)} {v:,} 人" for k, v in gaps.items()) + '。未列出不代表沒有登記參選。</p></div>' if gaps else "")
         + '<div data-el-browse><h2 class="el-section-title">選擇職位</h2>' + f'<div class="grid-3 el-cats">{"".join(cards)}</div>' + _compare_link(c['id']) + '</div>'
         + _notice_untracked(c["municipality"])
         + f'<p class="el-meta small muted">號次公告：<a href="{S.esc(c["commission"])}" target="_blank" rel="noopener">{S.esc(c["label"])}選舉委員會</a>'

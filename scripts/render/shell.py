@@ -111,8 +111,8 @@ INTENT_LABELS = {"self_initiated": "主動發文", "responsive": "回應他方�
 # Sidebar / tab bar. ``tab`` = shown in the mobile bottom bar; the rest move
 # into the 更多 menu on phones. ``match`` = page_ids that highlight the item.
 nav_items: list[dict[str, Any]] = [
-    {"id": "home", "label": "最新", "short": "最新", "href": "/", "icon": "home", "tab": True, "match": ["home", "candidate"]},
-    {"id": "elections", "label": "候選人名單", "short": "名單", "href": "/elections/", "icon": "ballot", "tab": True, "match": ["elections"]},
+    {"id": "home", "label": "最新", "short": "最新", "href": "/", "icon": "home", "tab": True, "match": ["home"]},
+    {"id": "elections", "label": "候選人名單", "short": "名單", "href": "/elections/", "icon": "ballot", "tab": True, "match": ["elections", "candidate"]},
     {"id": "comparison", "label": "政見比較", "short": "比較", "href": "/compare/", "icon": "match", "tab": True, "match": ["comparison"]},
     {"id": "spectrum", "label": "議題光譜", "short": "光譜", "href": "/spectrum/", "icon": "spectrum", "tab": True, "match": ["spectrum", "topic"]},
     {"id": "source", "label": "帳號來源", "short": "帳號", "href": "/source/", "icon": "people", "tab": False, "match": ["source", "directory", "source-detail"]},
@@ -297,6 +297,14 @@ def city_label(slug: str | None, short: bool = True) -> str:
 
 def topic_slug(topic: str) -> str:
     return TOPIC_SLUGS.get(topic, "life")
+
+
+def plain_reason(reason: str | None) -> str:
+    """Reader wording for the source reasons kept in status.json (the API text stays as is)."""
+    return {
+        "尚無此官網的文章解析器": "本站目前無法自動讀取這個官網；列出的是先前收錄的文章",
+        "watchlist 設定為停用；歷史資料保留": "已停止監看，先前收錄的貼文仍保留",
+    }.get(reason or "", reason or "")
 
 
 def mayor_roster_path(city: str | None) -> str:

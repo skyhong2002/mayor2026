@@ -268,3 +268,12 @@
   .cand-timeline-grid { gap: var(--space-2); }
 }
 @media (min-width: 1400px) { .cand-layout > .cand-grid { align-self: start; bottom: auto; margin-top: calc(var(--space-6) + 43px); position: static; } }
+.cand-topic .meter-row { grid-template-columns: minmax(4.5rem, 6.5rem) minmax(0, 1fr) 3.75rem; }
+.cand-topic .meter-value { display: flex; flex-direction: column; line-height: 1.3; }
+.cand-topic .meter-value strong { color: var(--color-text-primary); }
+.cand-topic .meter-value small { font-size: var(--text-xs); }
+@media (max-width: 699px) {
+  .src-table .is-empty { display: none !important; }
+  .src-table .src-c-role[data-label] { grid-column: 1; }
+  .src-table td.num[data-label] { align-self: start; }
+}

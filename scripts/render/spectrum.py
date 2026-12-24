@@ -248,7 +248,8 @@ def render_index(data) -> None:
         "snapshotAt": data.generated_at.isoformat(),
     }
     boot_json = S.json_for_script(boot, separators=(",", ":"))
-    lede = ("比較各縣市候選人把公開發文的聲量放在哪些議題上。每一列是一位候選人：格子裡的百分比是該議題佔他／她議題發文的比例"
+    lede = ("比較各縣市候選人把公開發文的聲量放在哪些議題上。")
+    more = ("每一列是一位候選人：格子裡的百分比是該議題佔他／她議題發文的比例"
             "（同一篇貼文可同時屬於數個議題，依 AI 分類分數加權），顏色對應的比例見圖例。"
             "日常生活類貼文（「生活」）預設不列入計算，可在下方議題篩選中加回。")
     if not index:
@@ -268,10 +269,10 @@ def render_index(data) -> None:
         view = ('<section class="spectrum-result" aria-label="議題光譜">'
                 + _legend()
                 + '<div class="spectrum-view">' + _table(data, result, topics, order) + _cards(data, result, order) + "</div>"
-                + f'<p class="spectrum-footnote">{S.esc(FOOTNOTE)}姓名旁的則數不含「生活」類，因此少於候選人頁的已收錄總數（<a href="/about/#counts">各頁則數的算法</a>）。</p>'
+                + f'<p class="spectrum-footnote"><span class="footnote-more">{S.esc(more)}</span>{S.esc(FOOTNOTE)}姓名旁的則數不含「生活」類，因此少於候選人頁的已收錄總數（<a href="/about/#counts">各頁則數的算法</a>）。</p>'
                 + "</section>")
     body = (
-        S.page_head("議題光譜", S.esc(lede), eyebrow="縣市長候選人議題比較")
+        S.page_head("議題光譜", S.esc(lede) + (f'<span class="lede-more">{S.esc(more)}</span>' if index else ""), eyebrow="縣市長候選人議題比較")
         + controls
         + view
         + f'<p class="snapshot">資料快照：{S.esc(S.fmt_time_tpe(data.generated_at.isoformat(), True))}（GMT+8）・'

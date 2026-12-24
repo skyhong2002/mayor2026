@@ -106,6 +106,19 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertFalse(any("hsl(" in svg for svg in avatars))
 
 
+class RosterGapTests(unittest.TestCase):
+    def test_missing_races_are_named_per_county(self):
+        from render import elections
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(S, "SITE_ROOT", Path(tmp)):
+            S.write_text("api/elections/2026/index.json", json.dumps({"categories": [{"id": "village-chief", "label": "村（里）長"}]}))
+            S.write_text("api/elections/2026/reconciliation.json", json.dumps({"issues": [
+                {"status": "pending-source", "county": "nantou", "category": "village-chief"},
+                {"status": "explained", "county": "nantou", "category": "village-chief"},
+                {"status": "pending-source", "county": "taipei", "category": "village-chief"}]}))
+            self.assertEqual(elections._pending("nantou"), {"村里長": 1})
+            self.assertEqual(elections._pending("yilan"), {})
+
+
 class SmallSampleTests(unittest.TestCase):
     def test_few_posts_are_listed_apart_without_changing_the_share(self):
         from render import spectrum

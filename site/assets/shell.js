@@ -322,11 +322,32 @@
       var h = a.getAttribute("href");
       if (h === "/" ? path === "/" : path.indexOf(h) === 0) { if (!best || h.length > best.getAttribute("href").length) best = a; }
     });
-    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="home"]');
+    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="elections"]');
     if (best) best.setAttribute("aria-current", "page");
   }
 
+  /* Marks search terms without touching the DOM (CSS Custom Highlight API); older browsers just skip it. */
+  function highlight(rootEl, terms) {
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    CSS.highlights.delete("mo-hit");
+    terms = (terms || []).filter(Boolean);
+    if (!rootEl || !terms.length) return;
+    var ranges = [], walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT), node;
+    while ((node = walker.nextNode()) && ranges.length < 2000) {
+      var text = node.data.toLowerCase();
+      terms.forEach(function (term) {
+        for (var at = text.indexOf(term); at !== -1; at = text.indexOf(term, at + term.length)) {
+          var range = doc.createRange();
+          range.setStart(node, at); range.setEnd(node, at + term.length);
+          ranges.push(range);
+        }
+      });
+    }
+    if (ranges.length) CSS.highlights.set("mo-hit", new (Function.prototype.bind.apply(Highlight, [null].concat(ranges)))());
+  }
+
   var MO = window.MO = {
+    highlight: highlight,
     theme: theme,
     relTime: relTime,
     fmtTime: fmtTime,

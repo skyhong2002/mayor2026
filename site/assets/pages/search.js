@@ -185,6 +185,28 @@
     renderMore(Math.min(MAX, hits.length));
   }
 
+  /* A result whose match is cut off by the preview opens in full, so the match is always visible. */
+  function revealHits(terms) {
+    qsa(".feed-post:not([data-checked])", results).forEach(function (card) {
+      card.setAttribute("data-checked", "");
+      var box = card.querySelector(".feed-text"), toggle = card.querySelector(".feed-text-toggle");
+      if (!box || !toggle || toggle.hidden) return;
+      var limit = box.getBoundingClientRect().bottom, seen = false, found = false, walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), node;
+      while (!seen && (node = walker.nextNode())) {
+        var text = node.data.toLowerCase();
+        for (var i = 0; i < terms.length && !seen; i++) {
+          var at = text.indexOf(terms[i]);
+          if (at === -1) continue;
+          found = true;
+          var range = document.createRange();
+          range.setStart(node, at); range.setEnd(node, at + terms[i].length);
+          if (range.getBoundingClientRect().bottom <= limit + 1) seen = true;
+        }
+      }
+      if (found && !seen) toggle.click();
+    });
+  }
+
   function renderMore(n) {
     var end = Math.min(hits.length, shown + n);
     var html = "";
@@ -195,6 +217,9 @@
     while (tmp.firstChild) results.appendChild(tmp.firstChild);
     shown = end;
     MO.bindPostBehaviors(results);
+    var terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length) revealHits(terms);
+    MO.highlight(results, terms);
     if (moreWrap) moreWrap.hidden = shown >= hits.length;
   }
 

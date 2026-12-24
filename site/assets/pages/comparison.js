@@ -59,7 +59,8 @@
     scroller.style.setProperty('--candidate-count', shown.size);
     stickyHead?.style.setProperty('--candidate-count', shown.size);
     if (mobile.matches) {
-      const candidateWidth = shown.size === 1 ? '100%' : 'calc((100vw - 32px)/2)';
+      // A third candidate peeks in from the edge, which is the cue that the table scrolls sideways.
+      const candidateWidth = shown.size === 1 ? '100%' : `calc((100vw - 32px)/${shown.size > 2 ? 2.2 : 2})`;
       scroller.style.setProperty('--candidate-width', candidateWidth);
       stickyHead?.style.setProperty('--candidate-width', candidateWidth);
       scroller.scrollLeft = 0;
@@ -78,7 +79,8 @@
     if (!head) return;
     const cutoff = head.top + stickyHead.offsetHeight + 8;
     const markers = [];
-    sections.forEach(section => {
+    // Document order: a search can move topics.
+    document.querySelectorAll('.comparison-topic').forEach(section => {
       if (section.hidden) return;
       const divider = section.querySelector('.topic-divider');
       if (divider && !divider.hidden) markers.push({ node: divider, text: section.dataset.topicName || '' });
@@ -144,6 +146,13 @@
       section.hidden = !matchesTopic || !matches;
       if (!section.hidden) count += matches;
     });
+    // While searching, topics whose title or key points match come before ones matched only in quotations.
+    const table = scroller.querySelector('table');
+    const direct = section => Array.from(section.querySelectorAll('.comparison-question:not([hidden])')).some(q =>
+      Array.from(q.querySelectorAll('.question-label, .facet-highlights')).some(n => n.textContent.toLocaleLowerCase().includes(query)));
+    const wanted = query ? [...sections.filter(s => !s.hidden && direct(s)), ...sections.filter(s => s.hidden || !direct(s))] : sections;
+    if (wanted.some((s, i) => s !== table.tBodies[i])) wanted.forEach(s => table.append(s));
+    window.MO?.highlight(scroller, query ? [query] : []);
     document.getElementById('result-count').textContent = `${count} 個比較項目`;
     document.getElementById('comparison-no-results').hidden = count !== 0;
     app.classList.toggle('is-empty', count === 0);

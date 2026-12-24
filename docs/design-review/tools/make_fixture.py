@@ -265,6 +265,9 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
     (state / "feed_image_cache.json").write_text(json.dumps(image_cache))
     entries, errors = {}, []
     for a in watch:
+        # Not fetched here: website adapters are looked up by the real candidate ID, which is masked.
+        if a["platform"] in ("line_oa", "line_openchat", "tiktok", "website") or a.get("active") != "true":
+            continue
         rng = seeded("s", a["account_id"])
         at = now - dt.timedelta(hours=rng.uniform(0.5, 5.5))
         entry = {"last_attempt_at": at.isoformat(), "last_success_at": at.isoformat(), "last_items": rng.randrange(1, 12),
@@ -275,7 +278,7 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
             errors.append({"recorded_at": at.isoformat(), "source_id": a["account_id"], "message": "request timed out"})
         entries[a["account_id"]] = entry
     (state / "social_fetch_state.json").write_text(json.dumps({"version": 2, "sources": entries, "platforms": {}}))
-    (feeds / "social_feed_errors.jsonl").write_text("".join(json.dumps(e) + "\n" for e in errors))
+    (feeds / "social_feed_errors.jsonl").write_text("".join(json.dumps(e) + "\n" for e in sorted(errors, key=lambda e: e["recorded_at"])))
     api = stage / "site/api"
     api.mkdir(parents=True, exist_ok=True)
     (api / "pipeline-runtime.json").write_text(json.dumps({"status": "succeeded", "currentStep": "", "heartbeatAt": NOW, "startedAt": NOW, "steps": []}))

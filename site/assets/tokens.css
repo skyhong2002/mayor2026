@@ -40,6 +40,8 @@
 
   /* 品牌字標漸層（全站唯一允許的漸層） */
   --brand-gradient: linear-gradient(180deg, #8B74FF 0%, #5F44D6 100%);
+  /* 下拉箭頭：全站選單共用（中灰，深淺色皆可辨） */
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a869c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* ---- 政黨識別（只用於頭像外環與 chip 圓點） ---- */
   --party-dpp: #1B9431;

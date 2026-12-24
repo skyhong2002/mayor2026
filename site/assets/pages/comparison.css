@@ -57,8 +57,6 @@
 .empty-position{color:var(--color-text-muted);font-size:.875rem}
 .row-evidence{margin-top:13px}
 .row-evidence>summary{display:inline-block;cursor:pointer;font-size:.875rem;color:var(--color-text-brand);list-style:none}
-.row-evidence>summary:after{content:' ＋';font-size:.875rem}
-.row-evidence[open]>summary:after{content:' −'}
 .row-evidence>summary::-webkit-details-marker{display:none}
 .claim-evidence{padding:12px 0;border-bottom:1px solid var(--color-border-subtle);scroll-margin-top:15px}
 .claim-evidence:last-child{border-bottom:0}
@@ -261,12 +259,7 @@ main .county-link,main .county-link:hover{text-decoration:none}
 .taiwan-map-region:is(:hover,:focus,.is-active) path{fill:var(--seq-3);stroke:var(--color-action-primary);stroke-width:1.2}
 .taiwan-map-region:focus{outline:none}
 .taiwan-map-label{font-family:var(--font-sans);font-size:6.6px;font-weight:700;fill:var(--color-text-primary);paint-order:stroke;stroke:var(--color-canvas);stroke-width:1.6px;stroke-linejoin:round;pointer-events:none;user-select:none}
-/* 相鄰的小縣市錯開標籤 */
-.taiwan-map-label[data-county="taipei"]{transform:translate(-15px,-7px)}
-.taiwan-map-label[data-county="new-taipei"]{transform:translate(3px,4px)}
-.taiwan-map-label[data-county="keelung"]{transform:translate(17px,-7px)}
-.taiwan-map-label[data-county="hsinchu-city"]{transform:translate(-14px,-1px)}
-.taiwan-map-label[data-county="chiayi-city"]{transform:translate(-24px,-2px)}
+.taiwan-map-leader{stroke:var(--color-text-secondary);stroke-width:.6;pointer-events:none}
 .map-candidate-preview{position:absolute;z-index:8;left:0;bottom:0;width:20rem;max-width:100%;padding:16px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-lg);background:var(--color-surface-raised);box-shadow:var(--shadow-raised)}
 .map-preview-close{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;color:var(--color-text-secondary);font-size:1.4rem;line-height:1;cursor:pointer}
 .map-preview-title{margin:0 40px 12px 0;font-size:1.125rem}
@@ -294,8 +287,6 @@ main .county-link,main .county-link:hover{text-decoration:none}
 .claim-evidence blockquote::before{content:"原文引述";display:block;margin-bottom:2px;font-size:.8125rem;font-weight:700;color:var(--color-text-brand)}
 .facet-detail h3{font-size:1rem}
 .facet-detail>p{font-size:.9375rem}
-.detail-quotes>summary::after{content:" ＋"}
-.detail-quotes[open]>summary::after{content:" −"}
 .candidate-photo[data-party] .candidate-portrait{box-shadow:0 0 0 2px var(--color-canvas),0 0 0 4px var(--party)}
 .mobile-sticky-photo[data-party] img{box-shadow:0 0 0 1.5px var(--color-canvas),0 0 0 3px var(--party)}
 @media(max-width:699px){
@@ -313,4 +304,18 @@ main .county-link,main .county-link:hover{text-decoration:none}
   /* 第二列：左邊提示、右邊切換 */
   .comparison-detail .table-hint{flex:1 1 auto;order:1}
   .view-seg:not([hidden]){order:2}
+}
+/* 展開箭頭與選單箭頭同一個圖示 */
+:is(.row-evidence,.detail-quotes,.candidate-menu)>summary::after{content:"";display:inline-block;flex:none;width:18px;height:18px;margin-left:4px;vertical-align:-4px;background:var(--icon-chevron) center/18px no-repeat;transition:transform var(--motion-fast)}
+:is(.row-evidence,.detail-quotes,.candidate-menu)[open]>summary::after{transform:rotate(180deg)}
+.provenance-line a{white-space:nowrap}
+@media(max-width:699px){
+  .prov-more{display:none}
+  .coverage-line{text-wrap:wrap}
+  .provenance-line,.coverage-line{margin-top:6px;font-size:.875rem;line-height:1.6}
+  .comparison-detail .comparison-toolbar{padding:8px 0 4px}
+  .comparison-detail .table-status{flex-wrap:nowrap;justify-content:space-between;gap:8px;padding-bottom:8px;font-size:.8125rem}
+  .comparison-detail .table-status label{gap:6px;white-space:nowrap}
+  .comparison-detail .table-hint{display:none}
+  .view-seg>button{padding:0 11px}
 }

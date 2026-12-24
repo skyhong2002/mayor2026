@@ -182,6 +182,8 @@ def _headline(status: Dict[str, Any]) -> str:
     total = (status.get("metrics") or {}).get("totalPosts")
     empty = total in (0, "0")
     summary = ("目前沒有收錄任何貼文，公開頁面會是空的。" if empty else (overall.get("summary") or "尚無資料"))
+    # Reader wording only; status.json keeps the engineering summary.
+    summary = summary.replace("核心 pipeline 有產出；需要注意：", "資料有正常更新；以下項目需要留意：")
     empty_html = ("<p class=\"status-hero-empty\">下方元件燈號只代表各服務本身有回應，不代表已經有資料；"
                   "通常是資料正在重建，或排程尚未完成第一次收錄。下一次主排程後再回來看看。</p>" if empty else "")
     return (
@@ -464,7 +466,7 @@ def _plain_error(msg: str) -> str:
 def error_list(recent_errors: List[Dict[str, Any]]) -> str:
     """recentErrors (oldest first, as in status.json) → newest-first list with
     recovery markers. Also used by build_status_page.render_error_list (tests)."""
-    errors = list(reversed(recent_errors or []))
+    errors = sorted(recent_errors or [], key=lambda row: S.epoch(row.get("recordedAt")), reverse=True)
     if not errors:
         return S.render_empty(f"近 {RECENT_ERROR_DAYS} 天沒有抓取錯誤", "錯誤發生時會列在這裡，並標示是否已恢復。")
     items = []
@@ -511,7 +513,7 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
     ident = (f'<div class="src-ident">{avatar}<div class="src-text"><div class="src-name">{name_html}</div>'
              f'<div class="src-sub">{handle_html}<span class="src-id mono">{S.esc(sid)}</span></div></div></div>')
 
-    reason = str(row.get("reason") or "")
+    reason = S.plain_reason(row.get("reason"))
     fails = int(row.get("consecutiveFailures") or 0)
     status_html = _badge(status)
     if reason:
@@ -549,7 +551,8 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
     err = str(row.get("lastError") or "")
     if err:
         short = err if len(err) <= 70 else err[:68] + "…"
-        err_html = f'<p class="src-err mono" title="{S.esc(err)}">{S.esc(short)}</p>'
+        err_html = (f'<p class="src-err">{S.esc(_plain_error(err))}</p>'
+                    f'<details class="tech-details"><summary>原始訊息</summary><p class="err-msg mono">{S.esc(short)}</p></details>')
         if S.parse_ts(row.get("lastErrorAt")):
             err_html += f'<div class="muted xs">{_time(row.get("lastErrorAt"))}</div>'
     else:

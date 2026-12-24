@@ -65,8 +65,14 @@ def day(value: str) -> str:
         return "發布日期不詳"
 
 
+def day_label(value: str) -> str:
+    """Same date style as the rest of the site: 2026/11/14."""
+    parts = day(value).split("-")
+    return "/".join([parts[0], str(int(parts[1])), str(int(parts[2]))]) if len(parts) == 3 else parts[0]
+
+
 def evidence(claim: dict, source: dict) -> str:
-    date = day(source["postedAt"])
+    date = day_label(source["postedAt"])
     kind = "官網原文" if source["kind"] == "policy" else source["platform"]
     heading = f'<span>原頁小標：{S.esc(claim["sourceHeading"])}</span>' if claim["sourceHeading"] and re.sub(r"\s+", "", claim["sourceHeading"]) in re.sub(r"\s+", "", source["text"]) else ""
     return (f'<article class="claim-evidence" id="claim-{claim["id"]}" data-source-id="{S.esc(source["id"])}">'
@@ -124,7 +130,7 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
             search.extend([candidate["name"], summary] + [c["quote"] + c["subtopic"] + c["sourceHeading"] for c in rows])
             body = (f'<p class="position-kind">{S.esc(kinds)}</p>'
                     + (f'<p class="position-summary">{S.esc(summary)}</p>' if summary else '')
-                    + f'<details class="row-evidence"><summary>原文 · {len(rows)}</summary>'
+                    + f'<details class="row-evidence"><summary>原文（{len(rows)} 則）</summary>'
                     + "".join(evidence(c, sources[c["sourceId"]]) for c in rows) + '</details>')
             cls = "has-claims"
         elif not source_counts[cid]:
@@ -166,10 +172,10 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
                 details.append(f'<section class="facet-detail" id="{S.esc(qid)}" data-detail-search="{S.esc(searchable.lower())}">'
                                f'<h3>{S.esc(q["title"])}</h3>'
                                + (f'<p>{S.esc(summary)}</p>' if summary else '')
-                               + f'<details class="detail-quotes"><summary>原文 · {len(refs)}</summary>'
+                               + f'<details class="detail-quotes"><summary>原文（{len(refs)} 則）</summary>'
                                + ''.join(evidence(c, sources[c['sourceId']]) for c in refs) + '</details></section>')
             body = '<ul class="facet-highlights">' + ''.join(f'<li>{S.esc(point)}</li>' for point in points if point) + '</ul>'
-            body += f'<details class="row-evidence facet-evidence"><summary>細項與原文 · {len(matching)}</summary>' + ''.join(details) + '</details>'
+            body += f'<details class="row-evidence facet-evidence"><summary>細項與原文（{len(matching)} 項）</summary>' + ''.join(details) + '</details>'
             cls = 'has-claims'
         elif not source_counts[cid]:
             body, cls = '<span class="empty-position">來源尚未取得</span>', 'no-source'
@@ -274,7 +280,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
             f'<span class="mobile-sticky-photo" data-party="{S.party_slug(c["party"])}">{mobile_portrait}</span><span class="mobile-sticky-copy"><span class="mobile-sticky-name">{S.esc(c["name"])}</span><small class="mobile-sticky-meta">{S.esc(number_label)} · {S.esc(c["party"])}</small></span></div>'
         )
     last_post = max((s["postedAt"] for s in sources.values() if s["kind"] == "post" and s["postedAt"]), default='')
-    freshness = '貼文更新至 ' + day(last_post) if last_post else '資料整理於 ' + day(data['generatedAt'])
+    freshness = '貼文更新至 ' + day_label(last_post) if last_post else '資料整理於 ' + day_label(data['generatedAt'])
     failures = data.get("policyFailures", [])
     if failures:
         raise ValueError("cannot call all policy pages complete with fetch failures")
@@ -284,17 +290,17 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     roster_link = f'<a href="{roster}" class="all-races-link">號次與公告名單</a>' if roster else ""
     coverage = ""
     if without_source and selected_count < len(candidates):
-        coverage = (f'<p class="coverage-line">{len(candidates)} 位候選人中，{without_source} 位尚未取得可引用的公開來源，'
-                    '預設不列出；這不代表沒有政見。<button type="button" id="toggle-unsourced" class="text-button" hidden>全部列出</button></p>')
+        coverage = (f'<p class="coverage-line"><span class="prov-more">{len(candidates)} 位候選人中，</span>{without_source} 位尚未取得可引用的公開來源'
+                    '<span class="prov-more">，預設不列出</span>；這不代表沒有政見。<button type="button" id="toggle-unsourced" class="text-button" hidden>全部列出</button></p>')
     elif without_source:
         coverage = '<p class="coverage-line">這個選區的候選人都還沒有可引用的公開來源；這不代表沒有政見。</p>'
     body = f'''<div class="container comparison-app">
       <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label"><span>切換縣市</span><select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
       <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>
-      <p class="provenance-line"><strong>表中重點是 AI 摘要，不是候選人原話。</strong>內容整理自公開貼文與官網文字，並由 AI 對照引文檢核一次，仍可能有誤；展開「細項與原文」可看逐字引文與來源。<a href="/about/#comparison">整理方式</a></p>{coverage}</header>
+      <p class="provenance-line"><strong>表中重點是 AI 摘要，不是候選人原話。</strong><span class="prov-more">內容整理自公開貼文與官網文字，並由 AI 對照引文檢核一次，仍可能有誤；展開「細項與原文」可看逐字引文與來源。</span><a href="/about/#comparison">整理方式</a></p>{coverage}</header>
       <div class="comparison-toolbar">
-        <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
-        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
+        <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
+        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
         <label class="search-control" for="comparison-search"><span class="sr-only">搜尋議題或原文</span><input id="comparison-search" type="search" placeholder="搜尋議題或原文" autocomplete="off"></label>
         <button type="button" id="clear-search" class="text-button">清除</button>
       </div>
@@ -394,6 +400,13 @@ def render(_data) -> None:
     render_hub(races, S.SITE_ROOT)
 
 
+# county: (dx, dy, x offset where the leader line starts; None = moved inside its own area)
+LABEL_OFFSETS = {
+    'taipei': (-32.0, -14.0, 12.0), 'keelung': (18.0, -8.0, -11.0), 'hsinchu-city': (-18.0, -3.0, 11.0),
+    'chiayi-city': (-52.0, 10.0, 11.0), 'chiayi-county': (22.0, 1.0, None), 'new-taipei': (4.0, 6.0, None),
+}
+
+
 def render_hub(races: list[dict], out: Path):
     map_asset = S.PROJECT_ROOT / 'scripts/assets/taiwan-map.svg'
     if not map_asset.is_file():
@@ -418,7 +431,16 @@ def render_hub(races: list[dict], out: Path):
             return block
         shift = f' transform="translate({match.group(2)})"' if match.group(2) else ''
         county = S.esc(match.group(1).rstrip('/').split('/')[-1])
-        labels.append(f'<g{shift}>' + text.group(0).replace('<text ', f'<text data-county="{county}" ', 1) + '</g>')
+        label = text.group(0).replace('<text ', f'<text data-county="{county}" ', 1)
+        line = ''
+        if county in LABEL_OFFSETS:
+            # Tiny counties: name in the sea, tied to the real spot, so it never sits on a neighbour.
+            x, y = (float(re.search(rf' {axis}="([\d.]+)"', label).group(1)) for axis in ('x', 'y'))
+            dx, dy, edge = LABEL_OFFSETS[county]
+            if edge is not None:
+                line = f'<line class="taiwan-map-leader" x1="{x + dx + edge:.1f}" y1="{y + dy:.1f}" x2="{x:.1f}" y2="{y:.1f}"/>'
+            label = label.replace(f' x="{x:.2f}"', f' x="{x + dx:.2f}"').replace(f' y="{y:.2f}"', f' y="{y + dy:.2f}"')
+        labels.append(f'<g{shift}>{line}{label}</g>')
         return block.replace(text.group(0), '')
     map_markup = re.sub(r'<a class="taiwan-map-region" href="([^"]+)"(?: transform="translate\(([^)]+)\)")?.*?</a>',
                         lift_label, map_markup, flags=re.S)

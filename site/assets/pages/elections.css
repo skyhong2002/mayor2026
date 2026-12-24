@@ -221,3 +221,5 @@
   .districts:not(.districts-grid) .ballot{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--space-12)}
   .districts:not(.districts-grid) .ballot-item:nth-child(2){border-top:0}
 }
+.county-gap{margin-top:6px;font-size:.8125rem;font-weight:600;line-height:1.5;color:var(--color-warning-text)}
+.county-notice{margin:0 0 var(--space-6)}

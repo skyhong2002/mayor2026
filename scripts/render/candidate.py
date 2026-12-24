@@ -235,6 +235,7 @@ def _stat_tiles(posts: list[dict[str, Any]], latest_iso: Any, now: dt.datetime) 
 
 
 def _topics_card(data, cid: str) -> str:
+    counts = Counter(t for p in data.posts_for(cid) for t in (p.get("topics") or []))
     spec = next((r for r in data.spectrum if r.get("candidateId") == cid), None) or {}
     props = sorted(((t, v) for t, v in (spec.get("topicProportions") or {}).items() if t != "生活" and v > 0),
                    key=lambda kv: -kv[1])
@@ -255,7 +256,7 @@ def _topics_card(data, cid: str) -> str:
                 f'<a class="meter-label" href="/spectrum/{slug}/">{S.esc(topic)}</a>'
                 f'<div class="meter" role="img" aria-label="{S.esc(topic)} {value:.0%}">'
                 f'<span class="meter-fill" style="--v:{value / top:.4f}"></span></div>'
-                f'<span class="meter-value">{value:.0%}</span></div>'
+                f'<span class="meter-value"><strong>{value:.0%}</strong><small>{counts.get(topic, 0):,} 則</small></span></div>'
                 + (f'<div class="cand-kws" aria-label="{S.esc(topic)} 關鍵字">{kw_html}</div>' if kw_html else "")
                 + "</li>"
             )
@@ -264,8 +265,8 @@ def _topics_card(data, cid: str) -> str:
         '<section class="card cand-card" aria-labelledby="cand-topics-h">'
         '<div class="section-head"><h2 id="cand-topics-h">議題比例</h2>'
         '<a class="link-more" href="/spectrum/">議題光譜 →</a></div>'
-        '<p class="cand-note">各議題占已分類貼文的比例（不含「生活」），條長以最高議題為滿格；'
-        '關鍵字為該議題貼文中的命中次數。</p>'
+        '<p class="cand-note">百分比＝該議題的 AI 分類分數占全部議題分數（不含「生活」）的比例，不是貼文數的百分比；'
+        '一則貼文可同時屬於多個議題，則數會重複計算。條長以最高議題為滿格，關鍵字為命中次數。</p>'
         f"{inner}</section>"
     )
 
@@ -479,7 +480,7 @@ def _source_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], post_c
             badge = S.render_badge(state, blabel)
         else:
             badge = S.render_badge("paused", "無狀態資料")
-        reason = st.get("reason") or ""
+        reason = S.plain_reason(st.get("reason"))
         if reason:
             badge += f'<p class="src-reason">{S.esc(reason)}</p>'
         count = post_counts.get(aid, 0)
@@ -501,7 +502,7 @@ def _source_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], post_c
             f'<td class="src-c-status">{badge}</td><td class="num" data-label="已收錄">{count_html}</td>'
             f'<td class="num" data-label="最近成功抓取">{_time_html(st.get("lastSuccess"))}</td>'
             f'<td class="num" data-label="最新內容">{_time_html(latest_iso)}</td>'
-            f'<td class="src-err-cell" data-label="目前錯誤">{err_html}</td></tr>'
+            f'<td class="src-err-cell{"" if err else " is-empty"}" data-label="目前錯誤">{err_html}</td></tr>'
         )
     if rows:
         table = ('<div class="table-wrap"><table class="table src-table"><thead><tr>'

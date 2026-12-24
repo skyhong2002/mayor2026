@@ -98,7 +98,7 @@
 .sub-cand:first-child { border-top: 0; }
 .sub-cand-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sub-cand-name { font-weight: 700; color: var(--color-text-primary); }
-.sub-cand-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.sub-cand-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .sub-cand-actions .btn-sm:not(.btn-icon) { padding: 0 10px; }
 
 .api-lede { margin-bottom: var(--space-3); max-width: var(--layout-reading); }

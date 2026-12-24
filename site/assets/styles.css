@@ -671,7 +671,8 @@ a.avatar:hover { text-decoration: none; }
   .feed-col-head { background: color-mix(in srgb, var(--city, var(--color-border-strong)) 9%, var(--color-surface-raised)); }
 }
 /* 欄位更新中：欄頭下緣的不定進度條 ＋ 骨架卡（取代把舊內容調淡） */
-.feed-col.is-busy .feed-col-head { position: relative; }
+/* 手機欄頭為 sticky；改成 relative 會下移一個頂欄高度，蓋住載入文字 */
+@media (min-width: 700px) { .feed-col.is-busy .feed-col-head { position: relative; } }
 .feed-col.is-busy .feed-col-head::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
   background: linear-gradient(90deg, transparent, var(--color-action-primary), transparent) 0 0 / 40% 100% no-repeat;
@@ -830,3 +831,11 @@ a.avatar:hover { text-decoration: none; }
 .notice-retry > div { flex: 1 1 18rem; min-width: 0; }
 .notice-retry > div p { margin-top: 2px; }
 .notice-retry > .btn { flex: none; margin-left: auto; color: inherit; border-color: currentColor; }
+
+/* 選單箭頭一致；搜尋命中標示 */
+select { appearance: none; -webkit-appearance: none; background-image: var(--icon-chevron) !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 18px !important; padding-right: 36px !important; }
+::highlight(mo-hit) { background-color: var(--color-warning-surface); color: var(--color-warning-text); }
+@media (max-width: 699px) {
+  .btn-sm { min-height: 40px; }
+  .btn-sm.btn-icon { width: 40px; }
+}
