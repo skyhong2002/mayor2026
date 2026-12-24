@@ -289,7 +289,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     elif without_source:
         coverage = '<p class="coverage-line">這個選區的候選人都還沒有可引用的公開來源；這不代表沒有政見。</p>'
     body = f'''<div class="container comparison-app">
-      <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label">切換縣市<select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
+      <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label"><span>切換縣市</span><select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
       <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>{coverage}</header>
       <div class="comparison-toolbar">
         <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
@@ -456,7 +456,7 @@ def render_hub(races: list[dict], out: Path):
     callout_markup = ''.join(callouts)
 
     def county_links(group: list[dict]) -> str:
-        return ''.join(f'<li><a href="{S.esc(r["path"])}"><strong>{S.esc(r["name"])}</strong>'
+        return ''.join(f'<li><a class="county-link" href="{S.esc(r["path"])}"><strong>{S.esc(r["name"])}</strong>'
                        f'<span>{r["candidateCount"]} 人 · {r["facetCount"]} 項</span></a></li>' for r in group)
     # Phones: map labels are only a few pixels high there, so a plain list leads and the map follows.
     county_list = ''.join(

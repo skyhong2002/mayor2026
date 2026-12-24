@@ -141,3 +141,8 @@
   .home-head .snapshot time { padding: 0 6px; }
   .story-legend { display: none; }
 }
+@media (min-width: 700px) and (max-width: 1399px) {
+  .snap-year, .snap-tz, .snap-label { display: none; }
+  .home-head .snapshot { white-space: nowrap; font-size: var(--text-xs); }
+}
+@media (min-width: 700px) and (max-width: 1079px) { .home-title { flex-direction: column; } }

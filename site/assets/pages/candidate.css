@@ -252,3 +252,18 @@
   .cand-views { display: flex; width: 100%; }
   .cand-views:not([hidden]) > button { flex: 1 1 0; min-height: 44px; }
 }
+/* 窄版：關鍵字與「更多條件」同一列，貼文再往上 */
+@media (max-width: 1079px) {
+  .cand-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .cand-filters-head { display: contents; }
+  .cand-filters-head .section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cand-filters #cand-q { grid-column: 1; grid-row: 1; height: 44px; }
+  .cand-filter-toggle { grid-column: 2; grid-row: 1; min-height: 44px; }
+  .cand-filters-head [data-clear] { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .cand-filter-rows { grid-column: 1 / -1; grid-row: 3; }
+}
+@media (max-width: 699px) {
+  .cand-layout[data-view] > .cand-timeline { margin-top: var(--space-4); }
+  .cand-timeline .section-head { margin-bottom: var(--space-2); }
+  .cand-timeline-grid { gap: var(--space-2); }
+}

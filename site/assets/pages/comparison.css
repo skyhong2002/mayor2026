@@ -254,13 +254,19 @@
   .comparison-county-list{display:block}
   .comparison-county-list h2{margin:18px 0 8px;font-size:15px;font-weight:700;color:var(--color-text-secondary)}
   .comparison-county-list ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none}
-  .comparison-county-list a{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:60px;padding:8px 14px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-primary);text-decoration:none}
-  .comparison-county-list a:active{background:var(--color-surface-brand)}
+  .comparison-county-list .county-link{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:60px;padding:8px 14px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-primary);text-decoration:none}
+  .comparison-county-list .county-link:active{background:var(--color-surface-brand)}
   .comparison-county-list strong{font-size:17px;line-height:1.35}
   .comparison-county-list span{font-size:13px;line-height:1.4;color:var(--color-text-secondary)}
-  .comparison-map-stage{min-height:440px}
+  .comparison-map-stage{min-height:0;height:430px}
   .taiwan-map-label{font-size:8px;stroke-width:1.8px}
-  .taiwan-map-label.is-small{font-size:6.5px}
+  .taiwan-map-label.is-small{font-size:7px}
+  /* 相鄰的小縣市把標籤移到海面，避免互相蓋住 */
+  .taiwan-map-region[href="/compare/taipei/"] .taiwan-map-label{transform:translate(-31px,-15px)}
+  .taiwan-map-region[href="/compare/taoyuan/"] .taiwan-map-label{transform:translate(-5px,1px)}
+  .taiwan-map-region[href="/compare/keelung/"] .taiwan-map-label{transform:translate(17px,-7px)}
+  .taiwan-map-region[href="/compare/hsinchu-city/"] .taiwan-map-label{transform:translate(-14px,-1px)}
+  .taiwan-map-region[href="/compare/chiayi-city/"] .taiwan-map-label{transform:translate(-45px,2px)}
 
   .comparison-detail .table-status{flex-wrap:wrap;gap:8px 14px}
   .view-seg:not([hidden]){display:inline-flex;margin-left:auto}
@@ -283,4 +289,12 @@
   .is-stacked .comparison-table :is(td.no-position,td.no-source,.empty-topic td){display:flex;align-items:baseline;gap:12px;padding-block:8px}
   .is-stacked .comparison-table :is(td.no-position,td.no-source,.empty-topic td)::before{margin:0;color:var(--color-text-muted)}
   .is-stacked .facet-highlights{font-size:16px;line-height:1.8}
+}
+@media(max-width:699px){
+  body.comparison-detail .nav-item[aria-current="page"] .icon{width:46px}
+  .city-switch-label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .comparison-detail .comparison-location{flex-wrap:nowrap}
+  .comparison-detail .city-switch-label{margin-right:auto}
+  .comparison-detail .all-races-link{white-space:nowrap}
+  .comparison-detail .coverage-line .text-button{display:inline;min-height:0}
 }

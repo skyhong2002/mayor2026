@@ -479,7 +479,8 @@ def format_post_text(text: str | None) -> str:
         out.append(f'<a href="{esc(url)}" target="_blank" rel="noopener nofollow ugc">{esc(_link_label(url))}</a>')
         pos = start + len(url)
     out.append(esc(raw[pos:]))
-    return "".join(out).replace("\n", "<br>")
+    # .br-gap: blank lines collapse while the card is clamped, so they never use up a preview line.
+    return "".join(out).replace("\n\n", '<br class="br-gap"><br>').replace("\n", "<br>")
 
 
 def _ctx_get(ctx: Any, key: str, default: Any = None) -> Any:

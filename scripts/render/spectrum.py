@@ -95,7 +95,7 @@ def _identity(c: Dict[str, Any], count: int, tag: str = "div") -> str:
     party = c.get("party") or "無黨籍"
     return (f'<a class="spectrum-identity" href="/{S.esc(c["city"])}/{S.esc(c["id"])}/">'
             f'{S.render_avatar(c, "sm")}<span class="spectrum-who-text"><strong>{S.esc(c["name"])}</strong>'
-            f'<span class="spectrum-who-meta">{S.esc(party)} · {count:,} 則</span></span></a>')
+            f'<span class="spectrum-who-meta">{S.esc(party)}<span class="spectrum-who-n"> · {count:,} 則</span></span></span></a>')
 
 
 def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Dict[str, List[str]]) -> str:

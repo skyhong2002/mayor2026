@@ -96,6 +96,16 @@ class ClientContractTests(unittest.TestCase):
         self.assertIn("return MO.CITY_LABELS[id] || id;", script)
         self.assertIn("boot.snapshotAt", script)
 
+    def test_phone_filter_rows_cannot_grow_past_the_screen(self):
+        css = (ASSETS / "styles.css").read_text()
+        rule = re.search(r"\.filter-row \.chips \{([^}]*)\}", css).group(1)
+        self.assertIn("max-width: 100%", rule)
+        self.assertRegex(css, r"\.table-wrap \{ position: relative;")
+
+    def test_blank_lines_collapse_identically_on_server_and_client(self):
+        self.assertEqual(S.format_post_text("甲\n\n乙\n丙"), '甲<br class="br-gap"><br>乙<br>丙')
+        self.assertIn("""replace(/\\n\\n/g, '<br class="br-gap"><br>')""", (ASSETS / "shell.js").read_text())
+
     def test_comparison_text_never_drops_below_thirteen_pixels(self):
         css = (ASSETS / "pages/comparison.css").read_text()
         rules = [line for line in css.splitlines() if "taiwan-map-label" not in line]

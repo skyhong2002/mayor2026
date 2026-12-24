@@ -12,8 +12,8 @@ export const SIZES = {
   mobile: { width: 390, height: 844, deviceScaleFactor: 2, maxHeight: 1688, isMobile: true, hasTouch: true },
 };
 
-const CAND = '/taipei/shen-poyang/';
-const SPARSE = '/kaohsiung/chang-ching/';
+const CAND = '/taipei/sample-taipei-1/';
+const SPARSE = '/lienchiang/sample-lienchiang-1/';
 const PM = '/policy-match/#c=daily-transport,daily-housing,care-child';
 const FEED = '**/data/feed/**';
 const CANDPAGES = '**/data/candidate/**';
@@ -45,8 +45,8 @@ export const STATES = [
   { id: 'sources', path: '/source/' },
   { id: 'sources-filter', path: '/source/?city=kaohsiung' },
   { id: 'sources-no-results', path: '/source/?q=zzqxv' },
-  { id: 'source-detail', path: '/source/shen-poyang/' },
-  { id: 'source-detail-sparse', path: '/source/chang-ching/' },
+  { id: 'source-detail', path: '/source/sample-taipei-1/' },
+  { id: 'source-detail-sparse', path: '/source/sample-lienchiang-1/' },
   // 議題光譜
   { id: 'spectrum', path: '/spectrum/' },
   { id: 'spectrum-dark', path: '/spectrum/', theme: 'dark' },
@@ -108,5 +108,5 @@ export const REFERENCES = [
   { id: 'bluesky-search', url: 'https://bsky.app/search?q=taipei' },
 ];
 
-// Fixed clock: 28 minutes after the data snapshot (2026-11-11 06:02 GMT+8).
-export const NOW = '2026-11-11T06:30:00+08:00';
+// Fixed clock: 27 minutes after the data snapshot (same instant as build_snapshot.py).
+export const NOW = '2026-11-30T12:30:00+08:00';

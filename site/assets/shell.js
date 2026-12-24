@@ -113,7 +113,7 @@
       URL_RE.lastIndex = pos;
     }
     out += esc(raw.slice(pos));
-    return out.replace(/\n/g, "<br>");
+    return out.replace(/\n\n/g, '<br class="br-gap"><br>').replace(/\n/g, "<br>");
   }
   function partySlug(party) { return PARTY_SLUGS[(party || "").trim()] || "none"; }
   function assetAbs(p) {
@@ -358,7 +358,7 @@
 
   /* Horizontal scrollers (chip rows, segmented controls) that are clipped get a
      fading edge so the hidden options read as "more to the right/left". */
-  var HSCROLL = ".chips, .cand-accts, .seg, .topic-nav, .story-strip, .spectrum-scroll";
+  var HSCROLL = ".table-wrap, .chips, .cand-accts, .seg, .topic-nav, .story-strip, .spectrum-scroll";
   function syncScrollEdges(el) {
     var max = el.scrollWidth - el.clientWidth;
     var on = max > 2;

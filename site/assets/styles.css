@@ -370,7 +370,7 @@ a.avatar:hover { text-decoration: none; }
 .avatar-lg { --size: 88px; --ring-w: 3px; }
 
 /* ---- table（harmonica Directory 風格） ---- */
-.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap { position: relative; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .table th {
   padding: 8px 12px; text-align: left; white-space: nowrap;
@@ -436,7 +436,7 @@ a.avatar:hover { text-decoration: none; }
   min-width: 3.5rem; height: 32px; display: inline-flex; align-items: center;
   font-size: var(--text-small); color: var(--color-text-muted);
 }
-.filter-row .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1 1 0; min-width: 0; }
+.filter-row .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1 1 0; min-width: 0; max-width: 100%; }
 .seg {
   display: inline-flex; gap: 2px; padding: 3px; width: fit-content; max-width: 100%; overflow-x: auto;
   background: var(--color-surface-soft); border-radius: var(--radius-pill);
@@ -553,6 +553,7 @@ a.avatar:hover { text-decoration: none; }
   margin-top: 4px; font-size: 0.95rem; line-height: 1.65; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden;
 }
+.feed-text:not(.is-expanded) .br-gap { display: none; }
 .feed-text.is-expanded { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
 .feed-text a { overflow-wrap: anywhere; }
 .feed-text-toggle {
