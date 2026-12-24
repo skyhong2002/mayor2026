@@ -160,3 +160,4 @@
 @media (max-width: 1399px) { .snap-tz-short { display: inline; white-space: pre; } }
 @media (max-width: 699px) { .home-head .snapshot { white-space: normal; overflow: visible; line-height: 1.8; } }
 .home-head .snapshot a { white-space: nowrap; }
+@media (max-width: 699px) { .home-head .snap-short { white-space: nowrap; } .snap-dot { display: none; } }
