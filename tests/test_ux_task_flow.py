@@ -21,7 +21,7 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual([i["id"] for i in S.nav_items if i["tab"]], ["home", "elections", "comparison", "spectrum"])
 
     def test_more_menu_names_the_current_page_when_it_has_no_tab(self):
-        self.assertIn('aria-label="更多，目前位於候選人帳號"', S.render_nav("candidate"))
+        self.assertIn('aria-label="更多，目前位於帳號來源"', S.render_nav("source-detail"))
         self.assertIn('aria-label="更多，目前位於資料狀態"', S.render_nav("status"))
         self.assertNotIn("data-current-section", S.render_nav("elections"))
 
@@ -55,6 +55,14 @@ class HomeOrientationTests(unittest.TestCase):
         self.assertNotIn('data-mcol="city:yilan"', html)
 
 
+    def test_missing_data_is_not_blamed_on_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            html = build_fixture(Path(tmp), HomeData(per_city=0)).read_text()
+        self.assertIn("目前沒有可以顯示的貼文", html)
+        self.assertIn("不代表候選人沒有發文", html)
+        self.assertNotIn("候選人發文後會出現在這裡", html)
+
+
 class ComparisonCoverageTests(unittest.TestCase):
     def render(self, data, **kwargs):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,6 +78,7 @@ class ComparisonCoverageTests(unittest.TestCase):
         html, _ = self.render(data)
         self.assertIn(f"{missing} 位尚未取得可引用的公開來源", html)
         self.assertIn("這不代表沒有政見", html)
+        self.assertIn("表中重點是 AI 摘要，不是候選人原話", html)
         self.assertIn(f"{len(sourced)} / {len(data['candidates'])}", html)
 
     def test_everyone_is_listed_when_nobody_has_sources(self):
@@ -97,6 +106,30 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertFalse(any("hsl(" in svg for svg in avatars))
 
 
+class SmallSampleTests(unittest.TestCase):
+    def test_few_posts_are_listed_apart_without_changing_the_share(self):
+        from render import spectrum
+        cands = [{"id": "big", "name": "甲", "city": "taipei", "party": "", "postCount": 200},
+                 {"id": "tiny", "name": "乙", "city": "yilan", "party": "", "postCount": 3}]
+        posts = [{"id": f"b{i}", "candidateId": "big", "topics": ["住宅"], "text": "甲", "postedAt": "2026-11-01T00:00:00Z"} for i in range(6)]
+        posts.append({"id": "t", "candidateId": "tiny", "topics": ["住宅"], "text": "乙", "postedAt": "2026-11-01T00:00:00Z"})
+        stats = {"big": {"all": 100.0, "noLife": 100.0, "topics": {"住宅": {"self_initiated": 10.0, "responsive": 0.0}}},
+                 "tiny": {"all": 2.0, "noLife": 2.0, "topics": {"住宅": {"self_initiated": 1.0, "responsive": 0.0}}}}
+        data = mock.Mock(candidates=cands, topic_details={}, generated_at=S.parse_ts("2026-11-02T00:00:00Z"))
+        data.post_ctx.return_value = {"by_id": {c["id"]: c for c in cands}}
+        with mock.patch.object(S, "write_page") as page, mock.patch.object(S, "write_text"):
+            spectrum.render_topic(data, "住宅", stats, posts)
+        html = page.call_args.args[1]
+        group = html.index("topic-rank-fewgroup")
+        self.assertLess(html.index('data-candidate="big"'), group)
+        self.assertGreater(html.index('<li class="topic-rank is-few" data-candidate="tiny"'), group)
+        self.assertIn("50%", html[group:])
+
+    def test_equal_printed_percentages_share_a_colour(self):
+        from render import spectrum
+        self.assertEqual(spectrum.seq_step(0.0999), spectrum.seq_step(0.1001))
+
+
 class ClientContractTests(unittest.TestCase):
     def test_spectrum_keeps_official_county_names_and_snapshot_time(self):
         script = (ASSETS / "pages/spectrum.js").read_text()
@@ -117,7 +150,9 @@ class ClientContractTests(unittest.TestCase):
         css = (ASSETS / "pages/comparison.css").read_text()
         rules = [line for line in css.splitlines() if "taiwan-map-label" not in line]
         sizes = [float(v) for v in re.findall(r"font-size:\s*([\d.]+)px", "\n".join(rules))]
+        sizes += [float(v) * 16 for v in re.findall(r"font-size:\s*([\d.]+)rem", "\n".join(rules))]
         self.assertGreaterEqual(min(sizes), 13)
+        self.assertIn(".comparison-table-scroll{position:relative}", css)
 
 
 if __name__ == "__main__":

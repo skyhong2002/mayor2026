@@ -122,7 +122,8 @@
       // Phones keep the merged city column; wide screens show one column per candidate (no duplicates).
       return { cols: cols, city: city, phone: "city:" + city };
     }
-    if (hasF) return { cols: saved.cols.map(function (c) { return spec(c.k, f); }) };
+    // Phones search every county at once instead of whichever column comes first.
+    if (hasF) return { cols: saved.cols.map(function (c) { return spec(c.k, f); }), phone: "all" };
     return null;
   }
 
@@ -209,6 +210,7 @@
     syncSeg();
     syncStrip();
     syncBanner();
+    syncNone();
     syncEdges();
   }
 
@@ -360,10 +362,36 @@
       '<p><strong>無法取得貼文</strong>網路可能中斷，或資料正在更新。</p>' +
       '<button class="btn btn-sm" type="button" data-act="retry">重試</button></div>');
   }
+  /* A filtered view where every visible column came back empty gets one answer with next steps. */
+  var none = qs(".deck-none");
+  function syncNone() {
+    if (!none) return;
+    var cols = qsa(".feed-col", deckEl).filter(function (c) {
+      return phoneMQ.matches ? c.classList.contains("is-active") : !c.classList.contains("is-phone-only");
+    });
+    var f = state.transient && state.cols[0] ? state.cols[0].f : null;
+    var on = !!f && isFiltered(f) && cols.length > 0 && cols.every(function (c) {
+      return c._list && !c._list.length && !c.classList.contains("is-busy");
+    });
+    deckEl.hidden = on;
+    none.hidden = !on;
+    if (!on) { none.innerHTML = ""; return; }
+    var p = new URLSearchParams();
+    if (f.q.trim()) p.set("q", f.q.trim());
+    if (f.p.length) p.set("platform", f.p.join(","));
+    if (f.n) p.set("intent", f.n);
+    var more = p.toString()
+      ? '<a class="btn btn-sm" href="/search/?' + esc(p.toString()) + '">搜尋全部貼文</a>'
+      : f.t.length ? '<a class="btn btn-sm" href="/spectrum/' + MO.TOPIC_SLUGS[f.t[0]] + '/">看「' + esc(f.t[0]) + "」的全部貼文</a>" : "";
+    none.innerHTML = '<p class="empty-title">最近的貼文中沒有符合的結果</p><p class="empty-body">這裡只找' +
+      (cols.length > 1 ? "每欄" : "") + "最新 " + (boot.bundle || 400) + " 則貼文，更早的可以用全站搜尋。</p>" +
+      '<div class="empty-actions">' + more + '<a class="btn btn-sm" href="/" data-act="home">清除篩選</a></div>';
+  }
   function updateCount(el, s) {
     var out = qs(".feed-col-count", el);
     if (!out) return;
     out.textContent = isFiltered(s.f) && el._list ? el._list.length + " 則" : "";
+    syncNone();
   }
 
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
@@ -489,7 +517,7 @@
     if (!state.transient) { banner.hidden = true; banner.innerHTML = ""; return; }
     var s = state.cols[0];
     var what = state.cityView ? "「" + cityLabel(state.cityView) + "」" + (phoneMQ.matches ? "" : "每位候選人")
-      : state.cols.length === 1 ? "「" + colTitle(s.k) + "」" : "預設河道";
+      : state.cols.length === 1 ? "「" + colTitle(s.k) + "」" : phoneMQ.matches ? "全部城市" : "所有欄位";
     var f = s.f, conds = [];
     if (f.q.trim()) conds.push("關鍵字「" + f.q.trim() + "」");
     if (f.p.length) conds.push("平台：" + f.p.map(function (p) { return MO.PLATFORM_LABELS[p] || p; }).join("、"));
@@ -505,7 +533,7 @@
   function applyURL() {
     var u = fromURL();
     qsa(".col-filters", deckEl).forEach(function (p) { p.hidden = true; });
-    if (u) { state.cols = u.cols; state.transient = true; state.phoneK = u.phone || null; state.cityView = u.phone ? u.city : null; }
+    if (u) { state.cols = u.cols; state.transient = true; state.phoneK = u.phone || null; state.cityView = u.phone && u.city ? u.city : null; }
     else { state.cols = saved.cols; state.m = saved.m; state.transient = false; state.phoneK = null; state.cityView = null; }
     renderDeck();
     deckEl.scrollLeft = 0;
@@ -611,6 +639,9 @@
     if (b) chooseCity(b.getAttribute("data-mcol"));
   });
   if (countySel) countySel.addEventListener("change", function () { chooseCity(countySel.value || "all"); });
+  if (none) none.addEventListener("click", function (ev) {
+    if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
+  });
   if (banner) banner.addEventListener("click", function (ev) {
     if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
   });

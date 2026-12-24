@@ -111,11 +111,11 @@ INTENT_LABELS = {"self_initiated": "主動發文", "responsive": "回應他方�
 # Sidebar / tab bar. ``tab`` = shown in the mobile bottom bar; the rest move
 # into the 更多 menu on phones. ``match`` = page_ids that highlight the item.
 nav_items: list[dict[str, Any]] = [
-    {"id": "home", "label": "最新", "short": "最新", "href": "/", "icon": "home", "tab": True, "match": ["home"]},
+    {"id": "home", "label": "最新", "short": "最新", "href": "/", "icon": "home", "tab": True, "match": ["home", "candidate"]},
     {"id": "elections", "label": "候選人名單", "short": "名單", "href": "/elections/", "icon": "ballot", "tab": True, "match": ["elections"]},
     {"id": "comparison", "label": "政見比較", "short": "比較", "href": "/compare/", "icon": "match", "tab": True, "match": ["comparison"]},
     {"id": "spectrum", "label": "議題光譜", "short": "光譜", "href": "/spectrum/", "icon": "spectrum", "tab": True, "match": ["spectrum", "topic"]},
-    {"id": "source", "label": "候選人帳號", "short": "帳號", "href": "/source/", "icon": "people", "tab": False, "match": ["source", "directory", "candidate", "source-detail"]},
+    {"id": "source", "label": "帳號來源", "short": "帳號", "href": "/source/", "icon": "people", "tab": False, "match": ["source", "directory", "source-detail"]},
     {"id": "search", "label": "搜尋", "short": "搜尋", "href": "/search/", "icon": "search", "tab": False, "match": ["search"]},
     {"id": "feeds", "label": "訂閱", "short": "訂閱", "href": "/feeds/", "icon": "rss", "tab": False, "match": ["feeds"]},
     {"id": "status", "label": "資料狀態", "short": "狀態", "href": "/status/", "icon": "status", "tab": False, "match": ["status"]},

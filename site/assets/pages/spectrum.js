@@ -51,6 +51,7 @@
     function tsOf(v) { var t = v ? Date.parse(v) : NaN; return isNaN(t) ? 0 : t; }
     function step(v) {
       if (!(v > 0)) return 0;
+      v = Math.floor(v * 100 + 0.5) / 100;   // same rounding as the printed %
       var s = 1;
       for (var i = 0; i < bins.length; i++) if (v >= bins[i]) s++;
       return s;
@@ -104,7 +105,7 @@
     function identity(c, count) {
       return '<a class="spectrum-identity" href="/' + esc(c.city) + "/" + esc(c.id) + '/">' + MO.avatarHTML(c, "sm") +
         '<span class="spectrum-who-text"><strong>' + esc(c.name) + '</strong><span class="spectrum-who-meta">' +
-        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + " 則</span></span></a>";
+        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則<span class="sr-only">（不含生活類）</span></span></span></a>';
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }

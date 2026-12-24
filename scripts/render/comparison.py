@@ -244,7 +244,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     for c in candidates:
         count = source_counts[c["id"]]
         policy_count = count - post_counts[c["id"]]
-        state = f'{post_counts[c["id"]]:,} 則貼文' if count else "來源尚未取得"
+        state = f'分析 {post_counts[c["id"]]:,} 則貼文' if count else "來源尚未取得"
         if policy_count:
             state += f' · {policy_count} 篇官網文字'
         _, avatar_url = avatar_asset(c, out)
@@ -257,7 +257,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         shown_name = (f'<a href="/{city}/{S.esc(c["id"])}/" title="看{S.esc(c["name"])}的全部貼文">{S.esc(c["name"])}</a>'
                       if c["id"] in tracked else S.esc(c["name"]))
         candidate_headers.append(f'<th scope="col" id="candidate-{c["id"]}" data-candidate="{c["id"]}"{hidden}>'
-                                 f'<div class="candidate-photo">{portrait}{ballot}</div><strong>{shown_name}</strong>'
+                                 f'<div class="candidate-photo" data-party="{S.party_slug(c["party"])}">{portrait}{ballot}</div><strong>{shown_name}</strong>'
                                  f'<span class="candidate-party">{S.esc(c["party"])}</span><small>{state}</small></th>')
     mobile_candidate_headers = []
     for c in candidates:
@@ -271,7 +271,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         number_label = str(c["number"]) if c["number"] is not None else "—"
         mobile_candidate_headers.append(
             f'<div class="mobile-sticky-candidate" data-candidate="{c["id"]}"{hidden}>'
-            f'<span class="mobile-sticky-photo">{mobile_portrait}</span><span class="mobile-sticky-copy"><span class="mobile-sticky-name">{S.esc(c["name"])}</span><small class="mobile-sticky-meta">{S.esc(number_label)} · {S.esc(c["party"])}</small></span></div>'
+            f'<span class="mobile-sticky-photo" data-party="{S.party_slug(c["party"])}">{mobile_portrait}</span><span class="mobile-sticky-copy"><span class="mobile-sticky-name">{S.esc(c["name"])}</span><small class="mobile-sticky-meta">{S.esc(number_label)} · {S.esc(c["party"])}</small></span></div>'
         )
     last_post = max((s["postedAt"] for s in sources.values() if s["kind"] == "post" and s["postedAt"]), default='')
     freshness = '貼文更新至 ' + day(last_post) if last_post else '資料整理於 ' + day(data['generatedAt'])
@@ -290,7 +290,8 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         coverage = '<p class="coverage-line">這個選區的候選人都還沒有可引用的公開來源；這不代表沒有政見。</p>'
     body = f'''<div class="container comparison-app">
       <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label"><span>切換縣市</span><select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
-      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>{coverage}</header>
+      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>
+      <p class="provenance-line"><strong>表中重點是 AI 摘要，不是候選人原話。</strong>內容整理自公開貼文與官網文字，並由 AI 對照引文檢核一次，仍可能有誤；展開「細項與原文」可看逐字引文與來源。<a href="/about/#comparison">整理方式</a></p>{coverage}</header>
       <div class="comparison-toolbar">
         <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
         <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
@@ -407,22 +408,6 @@ def render_hub(races: list[dict], out: Path):
             shutil.copy2(asset_path, dest)
     S.asset_hash.cache_clear()
     map_markup = map_asset.read_text(encoding='utf-8')
-    # The source map already contains the geographic anchor for every county.
-    # Reuse those text anchors for leader lines so the labels continue to track
-    # the map if the asset is adjusted later (including moved offshore islands).
-    map_regions = {}
-    region_re = re.compile(
-        r'<a class="taiwan-map-region" href="([^"]+)"(?: transform="translate\(([^)]+)\)")?[^>]*aria-label="([^"]+)"[^>]*>.*?'
-        r'<text[^>]*?x="([0-9.]+)"[^>]*?y="([0-9.]+)"[^>]*>(.*?)</text>', re.S)
-    for match in region_re.finditer(map_markup):
-        href, transform, aria, x, y, label = match.groups()
-        tx = ty = 0.0
-        if transform:
-            bits = transform.replace(',', ' ').split()
-            tx, ty = float(bits[0]), float(bits[1])
-        map_regions[href.rstrip('/').split('/')[-1]] = {
-            'x': float(x) + tx, 'y': float(y) + ty, 'label': label.strip(), 'aria': aria,
-        }
     # Labels go above every region; inside its own region a neighbour painted later would cover it.
     labels = []
 
@@ -438,56 +423,25 @@ def render_hub(races: list[dict], out: Path):
     map_markup = re.sub(r'<a class="taiwan-map-region" href="([^"]+)"(?: transform="translate\(([^)]+)\)")?.*?</a>',
                         lift_label, map_markup, flags=re.S)
     map_markup = map_markup.replace('</svg>', '<g aria-hidden="true">' + ''.join(labels) + '</g></svg>')
-    # Put half the races on each side of the map. Splitting by the map anchor's
-    # x position and sorting each side north-to-south keeps leader lines nearly
-    # monotonic, so they do not form the web of crossings the old grid created.
-    callouts, leaders = [], []
-    map_left, map_top, map_width, map_height = 220, 38, 560, 640
-    by_x = sorted(races, key=lambda r: map_regions.get(r['id'], {'x': 240.0})['x'])
-    left_ids = {r['id'] for r in by_x[:len(by_x) // 2]}
-    layout_races = []
-    for side, group in (('left', [r for r in races if r['id'] in left_ids]),
-                        ('right', [r for r in races if r['id'] not in left_ids])):
-        layout_races.extend((side, r) for r in sorted(group, key=lambda r: map_regions.get(r['id'], {'y': 250.0})['y']))
-    for index, (side, race) in enumerate(layout_races):
-        anchor = map_regions.get(race['id'], {'x': 240.0, 'y': 250.0})
-        anchor_x = map_left + (anchor['x'] - 100) / 280 * map_width
-        anchor_y = map_top + (anchor['y'] - 80) / 370 * map_height
-        row = index % 11
-        label_x = 20 if side == 'left' else 800
-        label_y = 24 + row * 61
-        line_x = label_x + 188 if side == 'left' else label_x
-        lines = f'<line x1="{line_x}" y1="{label_y + 24}" x2="{anchor_x:.1f}" y2="{anchor_y:.1f}" />'
-        leaders.append(lines)
-        preview_json = S.esc(json.dumps(race['candidates'], ensure_ascii=False, separators=(',', ':')))
-        callouts.append(
-            f'<a class="map-city-callout is-{side}" href="{S.esc(race["path"])}" data-city="{S.esc(race["id"])}" '
-            f'data-path="{S.esc(race["path"])}" data-candidates="{preview_json}" '
-            f'style="--callout-x:{label_x / 10:.2f}%;--callout-y:{label_y / 7.2:.2f}%;--line-x:{line_x / 10:.2f}%;--line-y:{(label_y + 24) / 7.2:.2f}%;--mobile-order:{races.index(race)}">'
-            f'<span class="map-city-name">{S.esc(race["name"])}</span>'
-            f'<span class="map-city-meta">{race["candidateCount"]} 人 · {race["facetCount"]} 項比較</span>'
-            '</a>')
-    leader_svg = ''.join(leaders)
-    callout_markup = ''.join(callouts)
-
     def county_links(group: list[dict]) -> str:
-        return ''.join(f'<li><a class="county-link" href="{S.esc(r["path"])}"><strong>{S.esc(r["name"])}</strong>'
-                       f'<span>{r["candidateCount"]} 人 · {r["facetCount"]} 項</span></a></li>' for r in group)
-    # Phones: map labels are only a few pixels high there, so a plain list leads and the map follows.
+        out = []
+        for r in group:
+            preview = S.esc(json.dumps(r['candidates'], ensure_ascii=False, separators=(',', ':')))
+            out.append(f'<li><a class="county-link" href="{S.esc(r["path"])}" data-city="{S.esc(r["id"])}" data-candidates="{preview}">'
+                       f'<strong>{S.esc(r["name"])}</strong><span>{r["candidateCount"]} 人 · {r["facetCount"]} 項</span></a></li>')
+        return ''.join(out)
+    # The list is the primary control at every width; the map previews and locates a county.
     county_list = ''.join(
         f'<h2>{label}</h2><ul>{county_links(group)}</ul>'
         for label, group in (('直轄市', [r for r in races if r['id'] in S.SIX_CITIES]),
                              ('縣（市）', [r for r in races if r['id'] not in S.SIX_CITIES])) if group)
     body = ('<div class="container comparison-app comparison-hub"><header class="comparison-intro">'
             '<h1>縣市長政見比較</h1><p class="comparison-hub-lede">選一個縣市，把同選區候選人的主張依議題並排，每一點都能展開原文。</p></header>'
-            f'<nav class="comparison-county-list" aria-label="縣市清單">{county_list}</nav>'
-            f'<section class="comparison-map-panel" aria-labelledby="comparison-map-heading"><h2 id="comparison-map-heading" class="sr-only">選擇縣市</h2>'
-            '<p class="comparison-map-mobile-hint">也可以點地圖預覽該縣市的候選人</p>'
+            f'<div class="comparison-hub-layout"><nav class="comparison-county-list" aria-label="縣市清單">{county_list}</nav>'
+            '<section class="comparison-map-panel" aria-labelledby="comparison-map-heading"><h2 id="comparison-map-heading" class="comparison-map-hint">從地圖選擇</h2>'
             f'<div class="comparison-map-stage" id="comparison-map-stage"><div class="comparison-map-graphic">{map_markup}</div>'
-            f'<svg class="comparison-map-leaders" viewBox="0 0 1000 720" aria-hidden="true">{leader_svg}</svg>'
-            f'<div class="comparison-map-callouts" aria-label="選擇比較縣市">{callout_markup}</div>'
             '<aside class="map-candidate-preview" id="map-candidate-preview" hidden aria-live="polite"><button class="map-preview-close" type="button" aria-label="關閉候選人預覽">×</button><div class="map-preview-body"></div></aside>'
-            '</div></section></div>')
+            '</div></section></div></div>')
     html = S.layout('comparison', '縣市長政見比較', '全臺22縣市長候選人，同選區、同議題並排比較主張與原文。', '/compare/', body,
                     extra_css=('pages/comparison.css',), extra_js=('pages/comparison-hub.js',))
     route = out / 'compare'

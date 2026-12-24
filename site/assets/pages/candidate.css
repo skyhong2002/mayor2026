@@ -267,3 +267,4 @@
   .cand-timeline .section-head { margin-bottom: var(--space-2); }
   .cand-timeline-grid { gap: var(--space-2); }
 }
+@media (min-width: 1400px) { .cand-layout > .cand-grid { align-self: start; bottom: auto; margin-top: calc(var(--space-6) + 43px); position: static; } }

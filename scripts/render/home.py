@@ -127,12 +127,12 @@ def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
     for city in S.SIX_CITIES:  # default deck; other counties are added with 加欄
         posts = by_city.get(city, [])
         body = "".join(S.render_post(p, ctx) for p in posts[:SSR_PER_COL]) or S.render_empty(
-            "這個城市尚無貼文", "候選人發文後會出現在這裡。")
+            "這個城市尚無貼文", "本站目前沒有收錄；不代表候選人沒有發文。")
         cols.append(column(f"city:{city}", S.city_label(city, False), body, city, total=len(posts)))
     # Phone default (全部): hidden ≥700px until the deck script decides otherwise.
     all_posts = data.all_posts()
     all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL]) or S.render_empty(
-        "目前尚無收錄貼文", "資料可能正在重建。候選人發文並完成分類後會出現在這裡。",
+        "目前尚無收錄貼文", "資料可能正在重建，不代表候選人沒有發文。",
         '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     cols.insert(0, column("all", "全部城市", all_body, extra_cls="is-active is-phone-only", total=len(all_posts)))
     add = (
@@ -199,7 +199,15 @@ def render(data) -> None:
     )
     controls = city_seg(data) + '<div class="notice deck-banner" data-tone="info" hidden></div>'
     body = (
-        head + story_strip(data) + controls + deck(data, by_city) + boot_json(data)
+        head + story_strip(data)
+        # Nothing collected at all is a site problem: say so once instead of blaming every city.
+        + ("" if data.all_posts() else S.render_empty(
+            "目前沒有可以顯示的貼文", "資料可能正在重建，不代表候選人沒有發文。仍可查詢候選人名單與號次，或比較政見。",
+            '<a class="btn btn-sm" href="/status/">查看資料狀態</a><a class="btn btn-sm" href="/elections/">查候選人號次</a>')
+           + '<div hidden>')
+        + controls + deck(data, by_city)
+        + '<section class="empty deck-none" role="status" hidden></section>'
+        + ("" if data.all_posts() else "</div>") + boot_json(data)
         + '<noscript><p class="snapshot">啟用 JavaScript 後可篩選、增減欄位與載入更多貼文；'
           '也可以到<a href="/source/">候選人目錄</a>瀏覽每位候選人的完整貼文。</p></noscript>'
     )

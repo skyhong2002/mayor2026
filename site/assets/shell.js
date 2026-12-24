@@ -322,7 +322,7 @@
       var h = a.getAttribute("href");
       if (h === "/" ? path === "/" : path.indexOf(h) === 0) { if (!best || h.length > best.getAttribute("href").length) best = a; }
     });
-    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="source"]');
+    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="home"]');
     if (best) best.setAttribute("aria-current", "page");
   }
 

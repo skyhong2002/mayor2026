@@ -162,7 +162,8 @@
 /* 寬螢幕：左比較＋關鍵字，右相關貼文河道 */
 .topic-layout { display: grid; gap: 0 var(--space-12); grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1400px) {
-  .topic-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 40rem); }
+  .topic-layout { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(28rem, 34vw, 40rem)); gap: 0 var(--space-8); }
+  .topic-rank-row.meter-row { grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr) minmax(6.5rem, auto); }
   .topic-left { position: sticky; top: 0; }
 }
 .topic-river .feed-more[hidden] { display: none; }
@@ -200,4 +201,11 @@
   .spectrum-controls .chips[data-control="topics"] { flex-wrap: nowrap; flex: none; overflow-x: auto; scrollbar-width: none; width: 100%; padding: 6px 0; margin: -6px 0; }
   .spectrum-controls .select, .topic-picker .select { width: 100%; }
 }
-.topic-rank-few { flex: none; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-warning-surface); color: var(--color-warning-text); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.topic-rank-fewgroup { margin-top: var(--space-4); }
+.topic-rank-fewgroup > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--text-small); font-weight: 600; color: var(--color-text-secondary); }
+.topic-rank-fewgroup > summary::before { content: "▸"; margin-right: 8px; }
+.topic-rank-fewgroup[open] > summary::before { content: "▾"; }
+.topic-rank.is-few .topic-rank-row { grid-template-columns: minmax(0, 1fr) auto; }
+.spectrum-result > .spectrum-legend { margin: 0 0 var(--space-3); }
+.spectrum-table-empty thead th { text-align: left; padding: 8px 12px; }
+.spectrum-table-empty thead th.num { text-align: right; }
