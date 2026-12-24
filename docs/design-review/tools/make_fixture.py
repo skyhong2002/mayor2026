@@ -6,7 +6,9 @@
 Reads post history from a local git ref (nothing is fetched) and keeps its
 shape: counts, timestamps, platforms, topics, text lengths, layouts. Everything
 that identifies a person is replaced: names, parties, candidate and account
-IDs, handles, URLs, post text, quotes, summaries, titles and pictures. The result is
+IDs, handles, URLs, post text, quotes, summaries, titles, pictures and ballot numbers.
+Counts and dates stay real, so somebody comparing them with the live site could still
+recognise a busy account: use this for screenshots, do not publish the files. The result is
 OUT/full and OUT/empty (same roster, zero posts); see build_snapshot.py.
 Requires Pillow for the placeholder pictures.
 """
@@ -20,6 +22,7 @@ import hashlib
 import json
 import random
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -53,8 +56,13 @@ POOL = {
 TITLES = ["推動時程與分期", "財源與預算", "適用對象與資格", "服務據點與設備", "資訊公開與監督", "跨單位協調", "民眾參與方式", "既有措施調整"]
 
 
+# This file is public: with a fixed seed anybody could recompute who a sample name stands for.
+# The key lives only in memory, so every run gives different names. Build once, use it for both versions.
+KEY = secrets.token_hex(32)
+
+
 def seeded(*parts: object) -> random.Random:
-    return random.Random(hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest())
+    return random.Random(hashlib.sha256("|".join(map(str, (KEY, *parts))).encode()).hexdigest())
 
 
 def prose(key: str, topic: str, length: int, newline: bool = False) -> str:
@@ -69,14 +77,17 @@ def prose(key: str, topic: str, length: int, newline: bool = False) -> str:
 
 
 class Masker:
-    def __init__(self, src: Path):
+    def __init__(self, src: Path, posts: dict[str, int]):
         self.names: dict[str, str] = {}
         self.parties: dict[str, str] = {}
         self.used: set[str] = set()
         self.cids: dict[str, str] = {}
+        self.raw_parties: set[str] = set()
         with (src / "data/sources/candidates.csv").open(encoding="utf-8-sig") as fh:
             per: dict[str, int] = {}
-            for row in csv.DictReader(fh):
+            # Busiest first, so the "-1" pages in states.mjs always show a full timeline.
+            rows = sorted(csv.DictReader(fh), key=lambda r: -posts.get(r["candidate_id"], 0))
+            for row in rows:
                 per[row["city"]] = per.get(row["city"], 0) + 1
                 self.cids[row["candidate_id"]] = f'sample-{row["city"]}-{per[row["city"]]}'
                 self.name(row["name"])
@@ -100,7 +111,9 @@ class Masker:
         from elections.model import party_short  # short and registered spellings are one party
         if (real or "").strip() in NO_PARTY:
             return real
+        self.raw_parties.add(real)
         real = party_short(real)
+        self.raw_parties.add(real)
         if real not in self.parties:
             i = len(self.parties)
             self.parties[real] = "示例" + (STEMS[i // 10 - 1] if i >= 10 else "") + STEMS[i % 10] + "黨"
@@ -226,7 +239,12 @@ def mask_comparisons(stage: Path, masker: Masker) -> None:
 
 
 def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
-    masker = Masker(src)
+    history = subprocess.run(["git", "show", f"{ref}:data/feeds/social_candidates.jsonl"], cwd=src, check=True, capture_output=True).stdout
+    posts: dict[str, int] = {}
+    for line in filter(None, history.decode().split("\n")):
+        cid = json.loads(line).get("candidate_id")
+        posts[cid] = posts.get(cid, 0) + 1
+    masker = Masker(src, posts)
     now = dt.datetime.fromisoformat(NOW)
     images, faces = pictures(stage / "site/assets")
 
@@ -250,8 +268,15 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
     ballots = stage / "data/elections/2026/candidates.csv"
     rewrite_csv(ballots, ballot)
     shuffle_numbers(ballots)
-    rewrite_csv(stage / "data/elections/2026/registered.csv",
-                lambda r: {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"])})
+    registered = stage / "data/elections/2026/registered.csv"
+    rows = rewrite_csv(registered, lambda r: {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"]),
+                                              "registeredOn": "", "page": "", "note": ""})
+    # Row order lines up with the public file, so it is shuffled as well.
+    seeded("registered").shuffle(rows)
+    with registered.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
     report_path = stage / "data/elections/2026/reconciliation.json"
     report = json.loads(report_path.read_text(encoding="utf-8"))
     for issue in report.get("issues") or []:
@@ -383,15 +408,16 @@ def values(path: Path) -> set[str]:
 
 def leaks(root: Path, masker: Masker) -> list[str]:
     """Files that still hold a real name, candidate ID or party. Names of three or more characters
-    are found anywhere in a text; shorter names and parties only as a whole value, because they
-    are also ordinary words."""
+    and parties of four or more are found anywhere in a text. Shorter ones are also ordinary words,
+    so they only count when they stand alone between punctuation, as in "某甲（臺北）"."""
     fake = set(masker.names.values())
     names = {n for n in masker.names if n.strip()} - fake
-    whole = names | (set(masker.parties) - NO_PARTY)
+    parties = {p for p in masker.raw_parties if p.strip()} - NO_PARTY
+    whole = names | parties
+    short = {n for n in names if len(n) == 2} | {p for p in parties if len(p) < 4}
     anywhere: dict[int, set[str]] = {}
-    for name in names:
-        if len(name) >= 3:
-            anywhere.setdefault(len(name), set()).add(name)
+    for name in [n for n in names if len(n) >= 3] + [p for p in parties if len(p) >= 4]:
+        anywhere.setdefault(len(name), set()).add(name)
     ids = re.compile("|".join(sorted(map(re.escape, masker.cids), key=len, reverse=True)))
     found = []
     checked: set[str] = set()   # most text repeats across files
@@ -406,6 +432,7 @@ def leaks(root: Path, masker: Masker) -> list[str]:
                 continue
             before = len(hits)
             hits.update(ids.findall(value))
+            hits.update(short.intersection(re.split(r"[^\u3400-\u9fff]+", value)))
             for size, group in anywhere.items():
                 hits.update(w for w in (value[i:i + size] for i in range(len(value) - size + 1)) if w in group)
             if len(hits) == before:

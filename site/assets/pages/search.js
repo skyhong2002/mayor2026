@@ -125,7 +125,7 @@
       more.href = "/elections/?q=" + encodeURIComponent(q);
       more.textContent = total > hits.length ? "查看全部 " + total.toLocaleString("zh-TW") + " 位候選人" : "在候選人名單查看";
       candsEl.hidden = false;
-    }).catch(function () { candsEl.hidden = true; });
+    }).catch(function () { candsEl.hidden = true; elLoading = null; });   // try again on the next search
   }
 
   function run() {
@@ -177,7 +177,8 @@
     if (!hits.length) {
       countEl.textContent = "找不到符合的貼文";
       results.innerHTML = '<div class="empty"><p class="empty-title">沒有符合「' + esc(state.q || "目前篩選") + '」的貼文</p>' +
-        '<p class="empty-body">試試較短或不同的關鍵字，或移除部分城市、平台篩選。搜尋只比對每則貼文的前 300 字。</p></div>';
+        '<p class="empty-body">試試較短或不同的關鍵字，或移除部分城市、平台篩選。搜尋只比對每則貼文的前 300 字；姓名、選舉區或村里若符合候選人名單，會列在這則訊息上方。</p>' +
+        '<a class="btn btn-sm" href="/elections/' + (state.q ? "?q=" + encodeURIComponent(state.q) : "") + '">查候選人名單</a></div>';
       if (moreWrap) moreWrap.hidden = true;
       return;
     }

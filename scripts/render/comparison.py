@@ -117,7 +117,7 @@ def listed_ids(candidates: list[dict], source_counts: Counter) -> set[str]:
 
 def ballot_meta(candidate: dict) -> str:
     number = f'{candidate["number"]} 號' if candidate.get("number") is not None else "號次待公告"
-    return f'{number}・{candidate.get("party") or "無黨籍"}'
+    return f'{number}・{"無黨籍" if candidate.get("party") in (None, "", "無") else candidate["party"]}'
 
 
 def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter) -> str:
@@ -142,7 +142,7 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
             body = '<span class="empty-position">來源尚未取得</span>'
             cls = "no-source"
         else:
-            body = '<span class="empty-position">—</span><span class="sr-only">本題無收錄主張</span>'
+            body = '<span class="empty-position">未收錄到主張</span>'
             cls = "no-position"
         hidden = '' if cid in listed else ' hidden'
         cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
@@ -185,7 +185,7 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
         elif not source_counts[cid]:
             body, cls = '<span class="empty-position">來源尚未取得</span>', 'no-source'
         else:
-            body, cls = '<span class="empty-position">—</span><span class="sr-only">本項無收錄主張</span>', 'no-position'
+            body, cls = '<span class="empty-position">未收錄到主張</span>', 'no-position'
         hidden = '' if cid in listed else ' hidden'
         cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
     ids = ','.join(highlights)
@@ -244,7 +244,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         tid, title = topic['id'], topic['name']
         items = compact_topics[tid]['facets'] if compact is not None else topic['questions']
         topic_options.append(f'<label><input type="checkbox" data-topic-filter="{tid}"><span>{S.esc(title)}</span><small>{len(items)}</small></label>')
-        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}" data-name="{S.esc(c["name"])}" data-meta="{S.esc(ballot_meta(c))}"' + ('' if c['id'] in listed else ' hidden') + '>—</td>' for c in candidates) + '</tr>' if not items else ''
+        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}" data-name="{S.esc(c["name"])}" data-meta="{S.esc(ballot_meta(c))}"' + ('' if c['id'] in listed else ' hidden') + '>未收錄到主張</td>' for c in candidates) + '</tr>' if not items else ''
         qmap = {q['id']: q for q in topic['questions']}
         rendered = ''.join(render_facet(item, qmap, candidates, claims, sources, source_counts, title) if compact is not None
                            else render_question(item, candidates, claims, sources, source_counts) for item in items)
@@ -301,21 +301,21 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         coverage = '<p class="coverage-line">這個選區的候選人都還沒有可引用的公開來源；這不代表沒有政見。</p>'
     body = f'''<div class="container comparison-app">
       <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label"><span>切換縣市</span><select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
-      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>
+      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}，之後的貼文尚未納入比較 · 候選人依收錄貼文數排列</p>
       <p class="provenance-line"><strong>表中重點是 AI 摘要，不是候選人原話。</strong><span class="prov-more">內容整理自公開貼文與官網文字，並由 AI 對照引文檢核一次，仍可能有誤；展開「細項與原文」可看逐字引文與來源。</span><a href="/about/#comparison">整理方式</a></p>{coverage}</header>
       <div class="comparison-toolbar">
         <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
-        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
+        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend><p class="menu-note">依收錄貼文數由多到少排列，同數依號次；順序不代表立場。</p>{candidate_controls}</fieldset></details>
         <label class="search-control" for="comparison-search"><span class="sr-only">搜尋議題或原文</span><input id="comparison-search" type="search" placeholder="搜尋議題或原文" autocomplete="off"></label>
         <button type="button" id="clear-search" class="text-button">清除</button>
       </div>
       <div class="topic-selection" id="topic-selection" hidden aria-label="已選議題"></div>
-      <div class="table-status"><span id="result-count" role="status" aria-live="polite">{question_count} 個比較項目</span><label><input type="checkbox" id="only-comparable">只看多人有主張</label><div class="seg view-seg" role="group" aria-label="手機閱讀方式" hidden><button type="button" data-compare-view="side" aria-pressed="true">並排</button><button type="button" data-compare-view="stack" aria-pressed="false">逐人</button></div><span class="table-hint">左右滑動看更多候選人</span></div>
+      <div class="table-status"><span id="result-count" role="status" aria-live="polite">{question_count} 個比較項目</span><label><input type="checkbox" id="only-comparable">只看多人有主張</label><div class="seg view-seg" role="group" aria-label="手機閱讀方式" hidden><button type="button" data-compare-view="side" aria-pressed="true">並排</button><button type="button" data-compare-view="stack" aria-pressed="false">直列</button></div><span class="table-hint">左右滑動看更多候選人</span></div>
       <div class="mobile-sticky-head" style="--candidate-count:{len(candidates)};--candidate-width:calc((100vw - 32px)/2)" aria-hidden="true"><div class="mobile-sticky-context" id="mobile-sticky-context">正在閱讀：{S.esc(data["topics"][0]["name"] if data["topics"] else "政見比較")}</div><div class="mobile-sticky-head-inner">{''.join(mobile_candidate_headers)}</div></div>
       <div class="comparison-table-scroll" style="--candidate-count:{selected_count}" tabindex="0" role="region" aria-label="候選人政見比較表">
         <table class="comparison-table"><caption class="sr-only">{S.esc(city_name)}長候選人政見比較，依議題與政策面向排列</caption>
           <colgroup><col class="question-column">{candidate_cols}</colgroup>
-          <thead><tr><th scope="col" class="corner-cell"><span>比較項目</span><small>— 本項無收錄主張</small></th>{''.join(candidate_headers)}</tr></thead>
+          <thead><tr><th scope="col" class="corner-cell"><span>比較項目</span></th>{''.join(candidate_headers)}</tr></thead>
           {''.join(topic_sections)}
         </table>
         <div id="comparison-no-results" class="empty" hidden><p class="empty-title">沒有符合的比較項目</p><p class="empty-body">試試較短的關鍵字、增加議題，或取消「只看多人有主張」。</p><button type="button" id="reset-comparison" class="btn btn-sm">重設篩選</button></div>

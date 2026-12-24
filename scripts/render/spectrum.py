@@ -101,7 +101,8 @@ def _top_note(props: Dict[str, float], count: int) -> str:
     """Phones show only a few columns, so the strongest topic is also written under the name."""
     if not props or count < SMALL_SAMPLE:
         return ""
-    topic, value = max(props.items(), key=lambda kv: kv[1])
+    # Rounded like the client's starting data; a tie goes to the fixed topic order on both sides.
+    topic, value = max(props.items(), key=lambda kv: (round(kv[1], 6), -TOPICS.index(kv[0]) if kv[0] in TOPICS else -99))
     return f'<span class="spectrum-top">最高 {S.esc(topic)} {pct(value)}</span>'
 
 

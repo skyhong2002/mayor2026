@@ -71,7 +71,7 @@ def render(data) -> None:
         f'<a class="chip" href="/search/?q={S.esc(k)}">{S.esc(k)}</a>'
         for k in ("捷運", "社宅", "長照", "托育", "淹水", "空污", "治安", "預算"))
     body = (
-        S.page_head("搜尋", (f"在 {count:,} 則候選人官方公開發文中搜尋內文與候選人姓名。結果依時間由新到舊排列。" if count
+        S.page_head("搜尋", (f"搜尋 {count:,} 則縣市長候選人的公開發文，由新到舊排列。輸入姓名、選舉區或村里，也會列出 2026 候選人名單中符合的人。" if count
                            else "搜尋候選人官方公開發文的內文與候選人姓名。目前資料庫還沒有貼文，資料重建完成後即可搜尋。"))
         + '<div class="search-layout">'
         + '<details class="search-side" open aria-label="篩選">'
@@ -83,7 +83,7 @@ def render(data) -> None:
           '<label class="sr-only" for="search-q">搜尋貼文</label>'
           f'<span class="search-icon" aria-hidden="true">{S.icon("search")}</span>'
           '<input class="input" id="search-q" name="q" type="search" autocomplete="off" enterkeyhint="search" '
-          'placeholder="輸入關鍵字，例如：捷運、社宅、長照" autofocus>'
+          'placeholder="關鍵字，例如：捷運" autofocus>'
           "</form>"
         + '<section class="card search-cands" id="search-cands" hidden aria-label="候選人名單結果">'
           '<h2 class="side-title">2026 候選人名單</h2><div class="search-cands-body"></div>'

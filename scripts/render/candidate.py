@@ -333,7 +333,7 @@ def _filters(posts: list[dict[str, Any]]) -> str:
         '<span data-toggle-label>更多條件</span></button>'
         '<button class="btn btn-sm btn-ghost" type="reset" data-clear hidden>清除</button></div>'
         '<label class="sr-only" for="cand-q">關鍵字</label>'
-        '<input class="input" id="cand-q" type="search" name="q" placeholder="搜尋貼文內容" autocomplete="off">'
+        '<input class="input" id="cand-q" type="search" name="q" placeholder="搜尋貼文" autocomplete="off">'
         f'<div class="cand-filter-rows" id="cand-filter-rows"><div class="filter-row"><span class="filter-label">動機</span>{seg}</div>'
         f'<div class="filter-row"><span class="filter-label">平台</span><div class="chips" data-group="platform">{"".join(plat_chips)}</div></div>'
         f'<div class="filter-row"><span class="filter-label">議題</span><div class="chips" data-group="topic">{"".join(topic_chips)}</div></div>'
@@ -378,7 +378,8 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
     ctx = data.post_ctx(show_city=False)
     ssr = "".join(S.render_post(p, ctx) for p in posts[:SSR_POSTS])
     if not posts:
-        ssr = S.render_empty("尚無資料", "目前還沒有收錄這位候選人的公開貼文。")
+        ssr = S.render_empty("尚未收錄貼文", "資料可能正在重建，或本站還沒有收錄到；不代表候選人沒有發文。",
+                             '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     more_hidden = "" if len(posts) > SSR_POSTS else " hidden"
     timeline = (
         f'<section class="section cand-timeline" aria-labelledby="cand-feed-h" data-candidate="{S.esc(cid)}" '

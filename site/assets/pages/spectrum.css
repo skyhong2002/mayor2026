@@ -234,4 +234,4 @@
   .spectrum-top { display: block; font-size: var(--text-xs); line-height: 1.35; color: var(--color-text-primary); }
 }
 .spectrum-table-empty td { padding: 8px 12px; border-bottom: 1px solid var(--color-border-subtle); }
-@media (max-width: 699px) { .spectrum-table { --who-w: 9.25rem; } .spectrum-top { white-space: nowrap; } }
+@media (max-width: 699px) { .spectrum-table { --who-w: 9.25rem; } .spectrum-top { white-space: normal; } }

@@ -233,3 +233,4 @@
   .el-hit-body{display:contents}
   .el-hit-cat{grid-column:4;margin:0}
 }
+@media(max-width:699px){.ballot-item,.district{scroll-margin-top:calc(var(--layout-topbar) + var(--space-4))}}

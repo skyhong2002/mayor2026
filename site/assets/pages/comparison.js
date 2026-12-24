@@ -100,7 +100,7 @@
     markers.forEach(marker => {
       if (marker.node.getBoundingClientRect().top <= cutoff) current = marker;
     });
-    stickyHead.classList.toggle('is-stuck', head.top <= 0);
+    stickyHead.classList.toggle('is-stuck', head.top < 1);
     if (current?.text) stickyContext.textContent = `正在閱讀：${current.text}`;
   }
 

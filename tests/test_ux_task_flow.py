@@ -155,7 +155,7 @@ class FixturePrivacyTests(unittest.TestCase):
         self.tool = make_fixture
 
     def test_leftover_real_names_and_ids_are_found(self):
-        masker = mock.Mock(names={"真實姓名": "林甲一", "甲乙": "林甲二"}, parties={"真實政黨": "示例甲黨"}, cids={"real-person": "sample-taipei-1"})
+        masker = mock.Mock(names={"真實姓名": "林甲一", "甲乙": "林甲二"}, raw_parties={"真實政黨", "無"}, cids={"real-person": "sample-taipei-1"})
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "a.json").write_text('{"name": "林甲一", "id": "sample-taipei-1"}')
             self.assertEqual(self.tool.leaks(Path(tmp), masker), [])
@@ -164,8 +164,14 @@ class FixturePrivacyTests(unittest.TestCase):
             (Path(tmp) / "d.json").write_text(json.dumps({"text": "候選人真實姓名表示"}))  # escaped, inside a sentence
             (Path(tmp) / "e.csv").write_text("name\n甲乙\n")
             (Path(tmp) / "f.json").write_text('["真實政黨"]')
+            (Path(tmp) / "h.xml").write_text("<title>甲乙（某市）貼文更新</title>")
             (Path(tmp) / "g.json").write_text('["天干有甲乙丙丁"]')  # a two-character name inside a word is no hit
-            self.assertEqual([line[0] for line in self.tool.leaks(Path(tmp), masker)], ["b", "c", "d", "e", "f"])
+            self.assertEqual([line[0] for line in self.tool.leaks(Path(tmp), masker)], ["b", "c", "d", "e", "f", "h"])
+
+    def test_sample_names_cannot_be_recomputed_from_the_public_code(self):
+        first = [self.tool.seeded("n", "某人", i).random() for i in range(3)]
+        with mock.patch.object(self.tool, "KEY", "another run"):
+            self.assertNotEqual(first, [self.tool.seeded("n", "某人", i).random() for i in range(3)])
 
     def test_nobody_keeps_their_ballot_number(self):
         with tempfile.TemporaryDirectory() as tmp:

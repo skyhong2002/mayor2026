@@ -325,3 +325,5 @@ main .county-link,main .county-link:hover{text-decoration:none}
   .comparison-detail .is-stacked .mobile-sticky-head{margin-bottom:-36px;visibility:hidden}
   .comparison-detail .is-stacked .mobile-sticky-head.is-stuck{visibility:visible}
 }
+.menu-note{margin:0 0 6px;padding:4px 9px 8px;max-width:17rem;border-bottom:1px solid var(--color-border-subtle);font-size:.875rem;line-height:1.6;color:var(--color-text-secondary)}
+@media(max-width:699px){.comparison-detail .snapshot-line{white-space:normal;overflow:visible}}

@@ -103,7 +103,8 @@
     }
 
     function topNote(props, count) {   // _top_note() in spectrum.py
-      var best = Object.keys(props).sort(function (a, b) { return props[b] - props[a]; })[0];
+      var r6 = function (t) { return Math.round(props[t] * 1e6); };
+      var best = Object.keys(props).sort(function (a, b) { return r6(b) - r6(a) || boot.topics.indexOf(a) - boot.topics.indexOf(b); })[0];
       return best && count >= 30 ? '<span class="spectrum-top">最高 ' + esc(best) + " " + pct(props[best]) + "</span>" : "";
     }
     function identity(c, count, note) {
