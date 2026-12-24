@@ -277,3 +277,10 @@
   .src-table .src-c-role[data-label] { grid-column: 1; }
   .src-table td.num[data-label] { align-self: start; }
 }
+/* 手機帳號卡：狀態徽章在右上，說明自成一列，數值固定兩欄 */
+@media (max-width: 699px) {
+  .src-table tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .src-table td.src-c-status { display: contents; }
+  .src-c-status > .badge-status { grid-column: 2; grid-row: 1; justify-self: end; }
+  .src-c-status > .src-reason { grid-column: 1 / -1; margin: 0; }
+}

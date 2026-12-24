@@ -196,3 +196,4 @@
 @media (max-width: 699px) { .page-directory .table-wrap { overflow: visible; -webkit-mask-image: none; mask-image: none; } }
 .about.prose .api-table th { text-align: left; }
 .about.prose .api-table td:first-child { overflow-wrap: normal; word-break: keep-all; }
+@media (max-width: 360px) { .sub-cand { flex-wrap: wrap; } .sub-cand-actions { margin-left: auto; } }

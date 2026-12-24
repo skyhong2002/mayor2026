@@ -24,6 +24,9 @@ CSS = ["pages/elections.css"]
 JS = ["pages/elections.js"]
 
 
+PENDING_WARN = 10  # fewer missing numbers than this is a footnote, not a warning
+
+
 def _category_label(cat: dict[str, Any]) -> str:
     return {"municipal-mayor": "市長", "municipal-councilor": "市議員", "village-chief": "村里長"}.get(cat["id"], cat["label"])
 
@@ -170,7 +173,7 @@ def render_hub(index: dict[str, Any]) -> None:
         gaps = _pending(c["id"])
         # A handful of single gaps stays in the county page; whole missing races are flagged here.
         missing = sum(gaps.values())
-        flag = (f'<p class="county-gap">尚缺 {missing:,} 人的號次公告</p>' if missing >= 10 else "")
+        flag = (f'<p class="county-gap">尚缺 {missing:,} 人的號次公告</p>' if missing >= PENDING_WARN else "")
         return (f'<a class="card county-card" href="{S.esc(c["path"])}"><p class="card-title">{S.esc(c["label"])}</p>'
                 f'<p class="card-meta">{c["count"]:,} 人 · {len(c["categories"])} 職位</p>{flag}</a>')
 
@@ -217,7 +220,8 @@ def render_county(county: dict[str, Any]) -> int:
         _crumbs(crumbs)
         + S.page_head(f"{c['label']}候選人", f"已取得號次公告 <b>{county['count']:,}</b> 位。選擇職位，查看名單。")
         + _freshness(county.get("generatedAt")) + _search_box(f"姓名、選舉區或村里", c["id"])
-        + (f'<div class="notice county-notice" data-tone="warn"><p><strong>這份名單還不完整。</strong>尚未取得號次公告：'
+        + (f'<div class="notice county-notice" data-tone="{"warn" if sum(gaps.values()) >= PENDING_WARN else "info"}"><p>'
+           + ("<strong>這份名單還不完整。</strong>" if sum(gaps.values()) >= PENDING_WARN else "") + '尚未取得號次公告：'
            + "、".join(f"{S.esc(k)} {v:,} 人" for k, v in gaps.items()) + '。未列出不代表沒有登記參選。</p></div>' if gaps else "")
         + '<div data-el-browse><h2 class="el-section-title">選擇職位</h2>' + f'<div class="grid-3 el-cats">{"".join(cards)}</div>' + _compare_link(c['id']) + '</div>'
         + _notice_untracked(c["municipality"])
