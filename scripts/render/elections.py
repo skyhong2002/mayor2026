@@ -155,7 +155,7 @@ def render_hub(index: dict[str, Any]) -> None:
             return (f'<div class="card county-card is-pending" aria-label="{S.esc(c["label"])}，公告整理中"><p class="card-title">{S.esc(c["label"])}</p>'
                     '<p class="card-meta">號次公告整理中</p></div>')
         return (f'<a class="card county-card" href="{S.esc(c["path"])}"><p class="card-title">{S.esc(c["label"])}</p>'
-                f'<p class="card-meta">已收錄 {c["count"]:,} 人 · {len(c["categories"])} 職位</p></a>')
+                f'<p class="card-meta">{c["count"]:,} 人 · {len(c["categories"])} 職位</p></a>')
 
     rec = index["reconciliation"]
     rec_note = ""
@@ -170,7 +170,7 @@ def render_hub(index: dict[str, Any]) -> None:
         + ('<details class="el-coverage"><summary>收錄範圍：部分號次公告待補</summary>' + rec_note + '</details>' if rec_note else '')
         + _search_box(index=index)
         + '<div data-el-browse>'
-        + '<section class="el-counties" aria-labelledby="el-counties-title"><div class="el-section-heading"><h2 id="el-counties-title">依縣市瀏覽</h2><span>選縣市，再選職位</span></div>'
+        + '<section class="el-counties" aria-labelledby="el-counties-title"><div class="el-section-heading"><h2 id="el-counties-title">依縣市瀏覽</h2><span>已收錄人數與職位</span></div>'
         + f'<h3 class="el-group-title">直轄市</h3><div class="el-county-grid">{"".join(card(c) for c in muni)}</div>'
         + f'<h3 class="el-group-title">縣（市）</h3><div class="el-county-grid">{"".join(card(c) for c in other)}</div></section>'
         + '<a class="el-compare" href="/compare/"><span><strong>縣市長政見比較</strong><span>選擇縣市，並排比較候選人的主張</span></span><span aria-hidden="true">→</span></a>'

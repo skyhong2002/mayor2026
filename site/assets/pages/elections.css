@@ -169,7 +169,7 @@
   .el-stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .el-cats { grid-template-columns:1fr; gap:10px; }
   .el-cats .card { min-height:86px; }
-  
+
   .crumbs { font-size:.875rem; line-height:1.8; }
 }
 .el-search-filters label{display:grid;grid-template-columns:auto minmax(0,1fr);white-space:nowrap}

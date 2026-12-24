@@ -370,7 +370,8 @@
       return phoneMQ.matches ? c.classList.contains("is-active") : !c.classList.contains("is-phone-only");
     });
     var f = state.transient && state.cols[0] ? state.cols[0].f : null;
-    var on = !!f && isFiltered(f) && cols.length > 0 && cols.every(function (c) {
+    // Never while a filter panel is open: hiding the deck would take the input away mid-typing.
+    var on = !!f && isFiltered(f) && cols.length > 0 && !qs(".col-filters:not([hidden])", deckEl) && cols.every(function (c) {
       return c._list && !c._list.length && !c.classList.contains("is-busy");
     });
     deckEl.hidden = on;
@@ -449,6 +450,7 @@
     if (open) buildFilters(el, s);
     panel.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    syncNone();
     if (open) { var inp = qs("input", panel); if (inp && !phoneMQ.matches) inp.focus({ preventScroll: true }); }
   }
   function applyFilter(el, s) {
@@ -646,6 +648,7 @@
     if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
   });
   window.addEventListener("popstate", applyURL);
+  if (phoneMQ.addEventListener) phoneMQ.addEventListener("change", syncNone);
 
   // Fade the deck edge that still has columns off-screen (horizontal scroll cue).
   function syncEdges() {

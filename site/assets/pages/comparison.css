@@ -306,3 +306,11 @@ main .county-link,main .county-link:hover{text-decoration:none}
 /* contains the visually hidden cell text, which otherwise widens the page */
 .comparison-table-scroll{position:relative}
 @media(max-width:360px){.comparison-detail .comparison-location{flex-wrap:wrap}}
+.comparison-hub .comparison-intro{padding-bottom:var(--space-6)}
+.detail-quotes>summary{list-style:none}
+.detail-quotes>summary::-webkit-details-marker{display:none}
+@media(max-width:699px){
+  /* 第二列：左邊提示、右邊切換 */
+  .comparison-detail .table-hint{flex:1 1 auto;order:1}
+  .view-seg:not([hidden]){order:2}
+}
