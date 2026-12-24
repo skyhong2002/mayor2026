@@ -325,13 +325,15 @@ def _filters(posts: list[dict[str, Any]]) -> str:
     return (
         '<form class="cand-filters card" role="search" aria-label="篩選貼文" onsubmit="return false">'
         '<div class="cand-filters-head"><h2 class="section-title">篩選</h2>'
+        '<button class="btn btn-sm cand-filter-toggle" type="button" aria-expanded="true" aria-controls="cand-filter-rows" hidden>'
+        '<span data-toggle-label>更多條件</span></button>'
         '<button class="btn btn-sm btn-ghost" type="reset" data-clear hidden>清除</button></div>'
         '<label class="sr-only" for="cand-q">關鍵字</label>'
         '<input class="input" id="cand-q" type="search" name="q" placeholder="搜尋貼文內容" autocomplete="off">'
-        f'<div class="filter-row"><span class="filter-label">動機</span>{seg}</div>'
+        f'<div class="cand-filter-rows" id="cand-filter-rows"><div class="filter-row"><span class="filter-label">動機</span>{seg}</div>'
         f'<div class="filter-row"><span class="filter-label">平台</span><div class="chips" data-group="platform">{"".join(plat_chips)}</div></div>'
         f'<div class="filter-row"><span class="filter-label">議題</span><div class="chips" data-group="topic">{"".join(topic_chips)}</div></div>'
-        '<p class="cand-note">議題可複選（符合任一即顯示）。議題與動機由 AI 分類，僅供參考。</p>'
+        '<p class="cand-note">議題可複選（符合任一即顯示）。議題與動機由 AI 分類，僅供參考。</p></div>'
         "</form>"
     )
 
@@ -359,11 +361,13 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
     latest_iso = next((p.get("postedAt") for p in posts if p.get("postedAt")), None) or c.get("latestPostAt")
     city_full = S.city_label(city, False)
 
+    roster = S.mayor_roster_path(city)
     actions = (
-        f'<a class="btn btn-sm" href="/feeds/{cid}.xml">{S.icon("rss")}RSS</a>'
-        f'<a class="btn btn-sm" href="/api/posts/{cid}.json">{S.icon("json")}JSON</a>'
-        f'<a class="btn btn-sm btn-ghost" href="/source/{cid}/">{S.icon("status")}帳號驗證</a>'
-        f'<a class="btn btn-sm btn-ghost cand-jump" href="#cand-feed-h">{S.icon("filter")}時間軸與篩選</a>'
+        f'<a class="btn btn-sm btn-primary" href="/compare/{city}/">{S.icon("match")}{S.esc(city_full)}長政見比較</a>'
+        + (f'<a class="btn btn-sm" href="{roster}">{S.icon("ballot")}號次與公告</a>' if roster else "")
+        + f'<a class="btn btn-sm btn-ghost" href="/source/{cid}/">{S.icon("status")}帳號驗證</a>'
+        f'<a class="btn btn-sm btn-ghost" href="/feeds/{cid}.xml">{S.icon("rss")}RSS</a>'
+        f'<a class="btn btn-sm btn-ghost" href="/api/posts/{cid}.json">{S.icon("json")}JSON</a>'
     )
     hero = _profile_head(c, accounts, post_counts, False, actions, f"{city_full}長候選人")
 
@@ -393,6 +397,10 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
         hero
         + _stat_tiles(posts, latest_iso, now)
         # ≥1400px: timeline + filters lead under the stats, rhythm/topics form a right rail.
+        # <1400px: posts lead and the two charts sit behind a switch (without JS both stay visible).
+        + '<div class="seg cand-views" role="group" aria-label="切換內容" hidden>'
+          f'<button type="button" data-cand-view="posts" aria-pressed="true">貼文<span class="chip-count">{len(posts):,}</span></button>'
+          '<button type="button" data-cand-view="stats" aria-pressed="false">議題比例與節奏</button></div>'
         + '<div class="cand-layout">'
         + f'<div class="cand-grid">{_activity_card(posts, now)}{_topics_card(data, cid)}</div>'
         + timeline + "</div>"

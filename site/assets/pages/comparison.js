@@ -44,11 +44,18 @@
   input.value = params.get('q') || '';
   if (clearSearch) clearSearch.hidden = !input.value;
 
+  // Candidates without sources start hidden; the URL only records departures from that default.
+  const defaultShown = filters.filter(f => f.defaultChecked).map(f => f.dataset.candidateFilter);
+  const toggleUnsourced = document.getElementById('toggle-unsourced');
+  if (toggleUnsourced) toggleUnsourced.hidden = false;
+
   function updateColumns() {
     const shown = new Set(filters.filter(f => f.checked).map(f => f.dataset.candidateFilter));
     columns.forEach(c => { c.hidden = !shown.has(c.dataset.candidate); });
     document.querySelectorAll('[data-table-span]').forEach(c => { c.colSpan = shown.size + (mobile.matches ? 0 : 1); });
-    document.getElementById('selected-candidate-count').textContent = shown.size;
+    document.getElementById('selected-candidate-count').textContent = `${shown.size} / ${filters.length}`;
+    if (toggleUnsourced) toggleUnsourced.textContent = shown.size === filters.length ? '只列有來源的' : '全部列出';
+    if (tableHint) tableHint.hidden = mobile.matches ? shown.size <= 2 : scroller.scrollWidth <= scroller.clientWidth + 2;
     scroller.style.setProperty('--candidate-count', shown.size);
     stickyHead?.style.setProperty('--candidate-count', shown.size);
     if (mobile.matches) {
@@ -147,13 +154,40 @@
       query ? url.searchParams.set('q', input.value.trim()) : url.searchParams.delete('q');
       comparable.checked ? url.searchParams.set('compare', '1') : url.searchParams.delete('compare');
       const selected = filters.filter(f => f.checked).map(f => f.dataset.candidateFilter);
-      selected.length === filters.length ? url.searchParams.delete('candidates') : url.searchParams.set('candidates', selected.join(','));
+      selected.join() === defaultShown.join() ? url.searchParams.delete('candidates') : url.searchParams.set('candidates', selected.join(','));
       history.replaceState(null, '', url);
     }
   }
+  toggleUnsourced?.addEventListener('click', () => {
+    const showAll = filters.some(f => !f.checked);
+    filters.forEach(f => { f.checked = showAll || f.defaultChecked; });
+    updateColumns(); update();
+  });
+
+  // Phones: two half-width columns to compare, or one full-width block per person to read.
+  const viewSeg = document.querySelector('.view-seg');
+  const viewButtons = Array.from(document.querySelectorAll('[data-compare-view]'));
+  const setView = (view, store) => {
+    app.classList.toggle('is-stacked', view === 'stack');
+    viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.compareView === view)));
+    if (store) try { localStorage.setItem('moCompareView', view); } catch { /* private mode */ }
+  };
+  if (viewSeg) {
+    let storedView = null;
+    try { storedView = localStorage.getItem('moCompareView'); } catch { /* private mode */ }
+    setView(storedView === 'stack' ? 'stack' : 'side');
+    viewSeg.hidden = false;
+    viewButtons.forEach(b => b.addEventListener('click', () => {
+      setView(b.dataset.compareView, true);
+      scroller.scrollLeft = 0;
+      if (stickyHeadInner) stickyHeadInner.style.transform = 'translateX(0)';
+      resetScroll();
+      updateStickyContext();
+    }));
+  }
   topicFilters.forEach(f => f.addEventListener('change', () => { update(); resetScroll(); }));
   document.getElementById('all-topics').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); update(); resetScroll(); });
-  document.getElementById('reset-comparison').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); input.value = ''; comparable.checked = false; update(); resetScroll(); });
+  document.getElementById('reset-comparison').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); input.value = ''; comparable.checked = false; update(); resetScroll(); input.focus({ preventScroll: true }); });
   input.addEventListener('input', () => { update(); resetScroll(true); });
   comparable.addEventListener('change', () => { update(); resetScroll(); });
   clearSearch?.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
@@ -239,30 +273,43 @@
   let evidencePlaceholder = null;
   let readingLayer = null;
   let previousBodyOverflow = '';
-  const closeEvidence = () => {
+  const pageParts = () => Array.from(document.body.children).filter(node => node !== readingLayer && node.tagName !== 'SCRIPT' && !node.classList.contains('toast'));
+  const closeEvidence = (fromHistory = false) => {
     if (!activeEvidence) return;
-    activeEvidence.open = false;
-    if (evidencePlaceholder?.parentNode) evidencePlaceholder.parentNode.insertBefore(activeEvidence, evidencePlaceholder.nextSibling);
-    evidencePlaceholder?.remove();
-    activeEvidence.classList.remove('mobile-reading-portal');
+    const detail = activeEvidence;
     activeEvidence = null;
+    detail.open = false;
+    if (evidencePlaceholder?.parentNode) evidencePlaceholder.parentNode.insertBefore(detail, evidencePlaceholder.nextSibling);
+    evidencePlaceholder?.remove();
+    detail.classList.remove('mobile-reading-portal');
     evidencePlaceholder = null;
     if (readingLayer) readingLayer.hidden = true;
+    pageParts().forEach(node => { node.inert = false; });
+    if (siteNav) siteNav.inert = document.body.classList.contains('comparison-reading');
     document.body.style.overflow = previousBodyOverflow;
     document.body.classList.remove('mobile-evidence-open');
+    detail.querySelector('summary')?.focus({ preventScroll: true });
+    // The reader added one history entry so the phone's back gesture closes it.
+    if (!fromHistory && history.state?.evidence) history.back();
   };
   const openEvidence = detail => {
     if (!mobile.matches || !detail || activeEvidence === detail) return;
-    closeEvidence();
+    closeEvidence(true);
     readingLayer ||= (() => {
       const layer = document.createElement('div');
       layer.className = 'mobile-reading-layer';
       layer.hidden = true;
-      layer.innerHTML = '<div class="mobile-reading-toolbar"><strong>細項與原文</strong><button type="button" class="text-button mobile-reading-close">完成</button></div><div class="mobile-reading-content"></div>';
-      layer.querySelector('.mobile-reading-close').addEventListener('click', closeEvidence);
+      layer.setAttribute('role', 'dialog');
+      layer.setAttribute('aria-modal', 'true');
+      layer.setAttribute('aria-labelledby', 'mobile-reading-title');
+      layer.innerHTML = '<div class="mobile-reading-toolbar"><strong id="mobile-reading-title"></strong><button type="button" class="text-button mobile-reading-close">關閉</button></div><div class="mobile-reading-content"></div>';
+      layer.querySelector('.mobile-reading-close').addEventListener('click', () => closeEvidence());
       document.body.append(layer);
       return layer;
     })();
+    const cell = detail.closest('td');
+    const topic = cell?.parentElement.querySelector('.question-label')?.textContent.trim();
+    readingLayer.querySelector('#mobile-reading-title').textContent = [cell?.dataset.name, topic].filter(Boolean).join('：') || '細項與原文';
     evidencePlaceholder = document.createComment('facet evidence position');
     detail.parentNode.insertBefore(evidencePlaceholder, detail);
     readingLayer.querySelector('.mobile-reading-content').append(detail);
@@ -271,9 +318,15 @@
     activeEvidence = detail;
     previousBodyOverflow = document.body.style.overflow;
     readingLayer.hidden = false;
+    readingLayer.scrollTop = 0;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('mobile-evidence-open');
+    pageParts().forEach(node => { node.inert = true; });
+    readingLayer.querySelector('.mobile-reading-close').focus({ preventScroll: true });
+    history.pushState({ evidence: true }, '');
   };
+  window.addEventListener('popstate', () => closeEvidence(true));
+  mobile.addEventListener('change', () => { if (!mobile.matches) closeEvidence(); });
   document.querySelectorAll('.facet-evidence').forEach(detail => {
     detail.addEventListener('click', event => {
       const summary = event.target.closest('summary');

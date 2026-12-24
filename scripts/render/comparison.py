@@ -34,10 +34,6 @@ def avatar_asset(candidate: dict, out: Path) -> tuple[Path, str]:
         for ext in real_exts
     ]
     sources.append(S.PROJECT_ROOT / "private/comparison-taipei/inputs/avatars" / (candidate_id + ".webp"))
-    sources.extend([
-        S.ASSETS_DIR / "comparison-avatars" / (candidate_id + ".svg"),
-        S.PROJECT_ROOT / "site" / "assets" / "comparison-avatars" / (candidate_id + ".svg"),
-    ])
     for source in sources:
         if source.is_file():
             dest = avatar_dir / source.name
@@ -45,17 +41,13 @@ def avatar_asset(candidate: dict, out: Path) -> tuple[Path, str]:
                 shutil.copy2(source, dest)
             return dest, "/assets/comparison-avatars/" + dest.name
 
-    # Keep the fallback recognisable and stable across builds. It is an image,
-    # so the comparison table and the map preview share the same visual rule.
-    import hashlib
-    initials = S.esc((candidate.get("name") or "?")[:2])
-    hue = int(hashlib.sha256(candidate_id.encode("utf-8")).hexdigest()[:6], 16) % 360
+    # One neutral tone for everybody: a per-person hue could read as a party colour.
     fallback = avatar_dir / (candidate_id + ".svg")
     fallback.write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="{S.esc(candidate.get("name", "候選人"))}頭像">'
-        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl({hue} 65% 58%)"/><stop offset="1" stop-color="hsl({(hue + 52) % 360} 58% 35%)"/></linearGradient></defs>'
-        '<rect width="80" height="80" rx="40" fill="url(#g)"/><circle cx="40" cy="31" r="13" fill="#fff" fill-opacity=".9"/><path d="M16 72c3-16 13-24 24-24s21 8 24 24" fill="#fff" fill-opacity=".9"/>'
-        f'<text x="40" y="76" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#fff" fill-opacity=".92">{initials}</text></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+        '<rect width="80" height="80" rx="40" fill="#E4E2EC"/>'
+        '<text x="40" y="52" text-anchor="middle" font-family="Noto Sans TC,PingFang TC,sans-serif" font-size="34" '
+        f'font-weight="700" fill="#47455A">{S.esc((candidate.get("name") or "?")[:1])}</text></svg>',
         encoding="utf-8",
     )
     return fallback, "/assets/comparison-avatars/" + fallback.name
@@ -112,7 +104,13 @@ def position_copy(value: str) -> str:
     return "。".join(sentences) + ("。" if sentences else "")
 
 
+def listed_ids(candidates: list[dict], source_counts: Counter) -> set[str]:
+    """Candidates shown by default: those with sources, or everyone when nobody has any."""
+    return {c["id"] for c in candidates if source_counts[c["id"]]} or {c["id"] for c in candidates}
+
+
 def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter) -> str:
+    listed = listed_ids(candidates, source_counts)
     by_candidate = {r["candidateId"]: r for r in q["rows"]}
     cards = []
     search = [q["title"]]
@@ -135,8 +133,8 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
         else:
             body = '<span class="empty-position">—</span><span class="sr-only">本題無收錄主張</span>'
             cls = "no-position"
-        hidden = '' if source_counts[cid] else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
+        hidden = '' if cid in listed else ' hidden'
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
     comparable = "true" if len(by_candidate) > 1 else "false"
     claim_candidates = ','.join(by_candidate)
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{q["id"]}">{S.esc(q["title"])}</a></th></tr>'
@@ -147,6 +145,7 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
 
 def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter, topic_name: str = "") -> str:
     highlights = {r['candidateId']: r for r in facet['rows']}
+    listed = listed_ids(candidates, source_counts)
     cards, search, anchored = [], [topic_name, facet['title']], set()
     for candidate in candidates:
         cid = candidate['id']
@@ -176,8 +175,8 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
             body, cls = '<span class="empty-position">來源尚未取得</span>', 'no-source'
         else:
             body, cls = '<span class="empty-position">—</span><span class="sr-only">本項無收錄主張</span>', 'no-position'
-        hidden = '' if source_counts[cid] else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
+        hidden = '' if cid in listed else ' hidden'
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
     ids = ','.join(highlights)
     comparable = 'true' if len(highlights) > 1 else 'false'
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{facet["id"]}">{S.esc(facet["title"])}</a></th></tr>'
@@ -186,7 +185,8 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
             + ''.join(cards) + '</tr>')
 
 
-def render_review(data: dict, out: Path, *, review: bool = True, compact: dict | None = None) -> None:
+def render_review(data: dict, out: Path, *, review: bool = True, compact: dict | None = None,
+                  tracked: frozenset[str] | set[str] = frozenset()) -> None:
     # Rejected prose belongs to the private diagnostic snapshot, never the
     # public HTML, search attributes or downloadable JSON.
     if compact is not None:
@@ -218,7 +218,9 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     post_counts = Counter(s["candidateId"] for s in sources.values() if s["kind"] == "post")
     candidates = sorted(data["candidates"], key=lambda c: (-post_counts[c["id"]], c["number"] is None, c["number"] or 0))
     data["candidates"] = candidates
-    selected_count = sum(bool(source_counts[c["id"]]) for c in candidates)
+    listed = listed_ids(candidates, source_counts)
+    selected_count = len(listed)
+    without_source = sum(not source_counts[c["id"]] for c in candidates)
     race = data.get('race', {'id': 'taipei', 'name': '臺北市'})
     city, city_name = race['id'], race['name']
     route_path = f'/compare/{city}/'
@@ -231,7 +233,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         tid, title = topic['id'], topic['name']
         items = compact_topics[tid]['facets'] if compact is not None else topic['questions']
         topic_options.append(f'<label><input type="checkbox" data-topic-filter="{tid}"><span>{S.esc(title)}</span><small>{len(items)}</small></label>')
-        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}"' + ('' if source_counts[c['id']] else ' hidden') + '>—</td>' for c in candidates) + '</tr>' if not items else ''
+        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}" data-name="{S.esc(c["name"])}"' + ('' if c['id'] in listed else ' hidden') + '>—</td>' for c in candidates) + '</tr>' if not items else ''
         qmap = {q['id']: q for q in topic['questions']}
         rendered = ''.join(render_facet(item, qmap, candidates, claims, sources, source_counts, title) if compact is not None
                            else render_question(item, candidates, claims, sources, source_counts) for item in items)
@@ -247,11 +249,15 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
             state += f' · {policy_count} 篇官網文字'
         _, avatar_url = avatar_asset(c, out)
         c["avatarUrl"] = avatar_url.lstrip("/")
-        portrait = f'<img class="candidate-portrait" src="{S.esc(avatar_url)}" alt="{S.esc(c["name"])}頭貼" width="56" height="56" decoding="async">'
-        hidden = '' if count else ' hidden'
-        ballot = f'<span class="ballot-number">{c["number"]}</span>' if c['number'] is not None else '<span class="ballot-pending">號次待公告</span>'
+        portrait = f'<img class="candidate-portrait" src="{S.esc(avatar_url)}" alt="" width="56" height="56" decoding="async">'
+        hidden = '' if c["id"] in listed else ' hidden'
+        ballot = f'<span class="ballot-number"><span class="sr-only">號次 </span>{c["number"]}</span>' if c['number'] is not None else ''
+        if c['number'] is None:
+            state = '號次待公告 · ' + state
+        shown_name = (f'<a href="/{city}/{S.esc(c["id"])}/" title="看{S.esc(c["name"])}的全部貼文">{S.esc(c["name"])}</a>'
+                      if c["id"] in tracked else S.esc(c["name"]))
         candidate_headers.append(f'<th scope="col" id="candidate-{c["id"]}" data-candidate="{c["id"]}"{hidden}>'
-                                 f'<div class="candidate-photo">{portrait}{ballot}</div><strong>{S.esc(c["name"])}</strong>'
+                                 f'<div class="candidate-photo">{portrait}{ballot}</div><strong>{shown_name}</strong>'
                                  f'<span class="candidate-party">{S.esc(c["party"])}</span><small>{state}</small></th>')
     mobile_candidate_headers = []
     for c in candidates:
@@ -261,7 +267,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         else:
             mobile_portrait = f'<span class="mobile-sticky-initial" aria-hidden="true">{S.esc(c["name"][:1])}</span>'
         count = source_counts[c["id"]]
-        hidden = '' if count else ' hidden'
+        hidden = '' if c["id"] in listed else ' hidden'
         number_label = str(c["number"]) if c["number"] is not None else "—"
         mobile_candidate_headers.append(
             f'<div class="mobile-sticky-candidate" data-candidate="{c["id"]}"{hidden}>'
@@ -272,19 +278,27 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     failures = data.get("policyFailures", [])
     if failures:
         raise ValueError("cannot call all policy pages complete with fetch failures")
-    candidate_controls = "".join(f'<label><input type="checkbox" data-candidate-filter="{c["id"]}"' + (' checked' if source_counts[c['id']] else '') + f'><span>{c["number"] if c["number"] is not None else "號次待公告"} {S.esc(c["name"])}</span>' + ('' if source_counts[c['id']] else '<small>尚無來源</small>') + '</label>' for c in candidates)
-    candidate_cols = ''.join(f'<col data-candidate="{c["id"]}"' + ('' if source_counts[c['id']] else ' hidden') + '>' for c in candidates)
+    candidate_controls = "".join(f'<label><input type="checkbox" data-candidate-filter="{c["id"]}"' + (' checked' if c['id'] in listed else '') + f'><span>{c["number"] if c["number"] is not None else "號次待公告"} {S.esc(c["name"])}</span>' + ('' if source_counts[c['id']] else '<small>尚無來源</small>') + '</label>' for c in candidates)
+    candidate_cols = ''.join(f'<col data-candidate="{c["id"]}"' + ('' if c['id'] in listed else ' hidden') + '>' for c in candidates)
+    roster = "" if review else S.mayor_roster_path(city)
+    roster_link = f'<a href="{roster}" class="all-races-link">號次與公告名單</a>' if roster else ""
+    coverage = ""
+    if without_source and selected_count < len(candidates):
+        coverage = (f'<p class="coverage-line">{len(candidates)} 位候選人中，{without_source} 位尚未取得可引用的公開來源，'
+                    '預設不列出；這不代表沒有政見。<button type="button" id="toggle-unsourced" class="text-button" hidden>全部列出</button></p>')
+    elif without_source:
+        coverage = '<p class="coverage-line">這個選區的候選人都還沒有可引用的公開來源；這不代表沒有政見。</p>'
     body = f'''<div class="container comparison-app">
-      <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label">切換縣市<select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市 →</a></div><h1>{S.esc(city_name)}長政見比較。</h1>
-      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p></header>
+      <header class="comparison-intro"><div class="comparison-location"><p class="eyebrow">2026 {S.esc(city_name)}長選舉</p><label class="city-switch-label">切換縣市<select id="comparison-city" aria-label="切換比較縣市">{city_options}</select></label><a href="/compare/" class="all-races-link">全部縣市</a>{roster_link}</div><h1>{S.esc(city_name)}長政見比較</h1>
+      <p class="snapshot-line">{len(data["topics"])} 類議題 · {S.esc(freshness)}</p>{coverage}</header>
       <div class="comparison-toolbar">
         <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
-        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count}</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
+        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span><span aria-hidden="true">⌄</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend>{candidate_controls}</fieldset></details>
         <label class="search-control" for="comparison-search"><span class="sr-only">搜尋議題或原文</span><input id="comparison-search" type="search" placeholder="搜尋議題或原文" autocomplete="off"></label>
         <button type="button" id="clear-search" class="text-button">清除</button>
       </div>
       <div class="topic-selection" id="topic-selection" hidden aria-label="已選議題"></div>
-      <div class="table-status"><span id="result-count" role="status" aria-live="polite">{question_count} 個比較項目</span><label><input type="checkbox" id="only-comparable">只看多人有主張</label><span class="table-hint">左右滑動比較 →</span></div>
+      <div class="table-status"><span id="result-count" role="status" aria-live="polite">{question_count} 個比較項目</span><label><input type="checkbox" id="only-comparable">只看多人有主張</label><div class="seg view-seg" role="group" aria-label="手機閱讀方式" hidden><button type="button" data-compare-view="side" aria-pressed="true">並排</button><button type="button" data-compare-view="stack" aria-pressed="false">逐人</button></div><span class="table-hint">左右滑動看更多候選人</span></div>
       <div class="mobile-sticky-head" style="--candidate-count:{len(candidates)};--candidate-width:calc((100vw - 32px)/2)" aria-hidden="true"><div class="mobile-sticky-context" id="mobile-sticky-context">正在閱讀：{S.esc(data["topics"][0]["name"] if data["topics"] else "政見比較")}</div><div class="mobile-sticky-head-inner">{''.join(mobile_candidate_headers)}</div></div>
       <div class="comparison-table-scroll" style="--candidate-count:{selected_count}" tabindex="0" role="region" aria-label="候選人政見比較表">
         <table class="comparison-table"><caption class="sr-only">{S.esc(city_name)}長候選人政見比較，依議題與政策面向排列</caption>
@@ -292,7 +306,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
           <thead><tr><th scope="col" class="corner-cell"><span>比較項目</span><small>— 本項無收錄主張</small></th>{''.join(candidate_headers)}</tr></thead>
           {''.join(topic_sections)}
         </table>
-        <div id="comparison-no-results" class="empty" hidden>沒有符合的比較項目 <button type="button" id="reset-comparison" class="text-button">重設篩選</button></div>
+        <div id="comparison-no-results" class="empty" hidden><p class="empty-title">沒有符合的比較項目</p><p class="empty-body">試試較短的關鍵字、增加議題，或取消「只看多人有主張」。</p><button type="button" id="reset-comparison" class="btn btn-sm">重設篩選</button></div>
       </div>
       </div>'''
     title = city_name + "長政見比較" + ("・Review" if review else "")
@@ -355,8 +369,9 @@ def render(_data) -> None:
         validate_facets(compact, snapshot)
         snapshots.append((city, name, snapshot, compact))
     races = []
+    tracked = frozenset(getattr(_data, "by_id", None) or ())
     for city, name, snapshot, compact in snapshots:
-        render_review(snapshot, S.SITE_ROOT, review=False, compact=compact)
+        render_review(snapshot, S.SITE_ROOT, review=False, compact=compact, tracked=tracked)
         source_counts = Counter(s['candidateId'] for s in snapshot['sources'])
         post_counts = Counter(s['candidateId'] for s in snapshot['sources'] if s['kind'] == 'post')
         ordered_candidates = sorted(snapshot['candidates'], key=lambda c: (-post_counts[c['id']], c.get('number') is None, c.get('number') or 0))
@@ -431,17 +446,28 @@ def render_hub(races: list[dict], out: Path):
         leaders.append(lines)
         preview_json = S.esc(json.dumps(race['candidates'], ensure_ascii=False, separators=(',', ':')))
         callouts.append(
-            f'<button class="map-city-callout is-{side}" type="button" data-city="{S.esc(race["id"])}" '
+            f'<a class="map-city-callout is-{side}" href="{S.esc(race["path"])}" data-city="{S.esc(race["id"])}" '
             f'data-path="{S.esc(race["path"])}" data-candidates="{preview_json}" '
             f'style="--callout-x:{label_x / 10:.2f}%;--callout-y:{label_y / 7.2:.2f}%;--line-x:{line_x / 10:.2f}%;--line-y:{(label_y + 24) / 7.2:.2f}%;--mobile-order:{races.index(race)}">'
             f'<span class="map-city-name">{S.esc(race["name"])}</span>'
-            f'<span class="map-city-meta">{race["candidateCount"]} 位候選人 · {race["facetCount"]} 項</span>'
-            '</button>')
+            f'<span class="map-city-meta">{race["candidateCount"]} 人 · {race["facetCount"]} 項比較</span>'
+            '</a>')
     leader_svg = ''.join(leaders)
     callout_markup = ''.join(callouts)
+
+    def county_links(group: list[dict]) -> str:
+        return ''.join(f'<li><a href="{S.esc(r["path"])}"><strong>{S.esc(r["name"])}</strong>'
+                       f'<span>{r["candidateCount"]} 人 · {r["facetCount"]} 項</span></a></li>' for r in group)
+    # Phones: map labels are only a few pixels high there, so a plain list leads and the map follows.
+    county_list = ''.join(
+        f'<h2>{label}</h2><ul>{county_links(group)}</ul>'
+        for label, group in (('直轄市', [r for r in races if r['id'] in S.SIX_CITIES]),
+                             ('縣（市）', [r for r in races if r['id'] not in S.SIX_CITIES])) if group)
     body = ('<div class="container comparison-app comparison-hub"><header class="comparison-intro">'
-            '<h1>縣市長政見比較</h1><p class="comparison-map-mobile-hint">點選地圖上的縣市查看候選人</p></header>'
+            '<h1>縣市長政見比較</h1><p class="comparison-hub-lede">選一個縣市，把同選區候選人的主張依議題並排，每一點都能展開原文。</p></header>'
+            f'<nav class="comparison-county-list" aria-label="縣市清單">{county_list}</nav>'
             f'<section class="comparison-map-panel" aria-labelledby="comparison-map-heading"><h2 id="comparison-map-heading" class="sr-only">選擇縣市</h2>'
+            '<p class="comparison-map-mobile-hint">也可以點地圖預覽該縣市的候選人</p>'
             f'<div class="comparison-map-stage" id="comparison-map-stage"><div class="comparison-map-graphic">{map_markup}</div>'
             f'<svg class="comparison-map-leaders" viewBox="0 0 1000 720" aria-hidden="true">{leader_svg}</svg>'
             f'<div class="comparison-map-callouts" aria-label="選擇比較縣市">{callout_markup}</div>'

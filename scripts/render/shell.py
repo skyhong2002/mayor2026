@@ -112,10 +112,10 @@ INTENT_LABELS = {"self_initiated": "主動發文", "responsive": "回應他方�
 # into the 更多 menu on phones. ``match`` = page_ids that highlight the item.
 nav_items: list[dict[str, Any]] = [
     {"id": "home", "label": "最新", "short": "最新", "href": "/", "icon": "home", "tab": True, "match": ["home"]},
+    {"id": "elections", "label": "候選人名單", "short": "名單", "href": "/elections/", "icon": "ballot", "tab": True, "match": ["elections"]},
     {"id": "comparison", "label": "政見比較", "short": "比較", "href": "/compare/", "icon": "match", "tab": True, "match": ["comparison"]},
-    {"id": "elections", "label": "候選人名單", "short": "名單", "href": "/elections/", "icon": "ballot", "tab": False, "match": ["elections"]},
     {"id": "spectrum", "label": "議題光譜", "short": "光譜", "href": "/spectrum/", "icon": "spectrum", "tab": True, "match": ["spectrum", "topic"]},
-    {"id": "source", "label": "候選人帳號", "short": "帳號", "href": "/source/", "icon": "people", "tab": True, "match": ["source", "directory", "candidate", "source-detail"]},
+    {"id": "source", "label": "候選人帳號", "short": "帳號", "href": "/source/", "icon": "people", "tab": False, "match": ["source", "directory", "candidate", "source-detail"]},
     {"id": "search", "label": "搜尋", "short": "搜尋", "href": "/search/", "icon": "search", "tab": False, "match": ["search"]},
     {"id": "feeds", "label": "訂閱", "short": "訂閱", "href": "/feeds/", "icon": "rss", "tab": False, "match": ["feeds"]},
     {"id": "status", "label": "資料狀態", "short": "狀態", "href": "/status/", "icon": "status", "tab": False, "match": ["status"]},
@@ -297,6 +297,18 @@ def city_label(slug: str | None, short: bool = True) -> str:
 
 def topic_slug(topic: str) -> str:
     return TOPIC_SLUGS.get(topic, "life")
+
+
+def mayor_roster_path(city: str | None) -> str:
+    """Ballot-list page of a county's mayoral race, or "" when no roster was built for it."""
+    if city not in CITY_LABELS:
+        return ""
+    index = read_json(SITE_ROOT / "api" / "elections" / "2026" / "index.json", {}) or {}
+    entry = next((c for c in index.get("counties") or [] if c.get("id") == city and c.get("count")), None)
+    category = "municipal-mayor" if city in SIX_CITIES else "county-mayor"
+    if not entry or category not in {c.get("id") if isinstance(c, dict) else c for c in entry.get("categories") or []}:
+        return ""
+    return f"/elections/{city}/{category}/"
 
 # ---------------------------------------------------------------------------
 # Time
@@ -636,7 +648,9 @@ def render_nav(page_id: str) -> str:
         f'<a href="{REPORT_URL}" target="_blank" rel="noopener">{icon("about", "mi")}<span>資料回報</span></a>'
         f"</div>"
     )
-    more_current = ' data-current-section="true" aria-label="更多，目前位於候選人名單"' if page_id == "elections" else ""
+    # Phones: pages without their own tab are reached through 更多, so it carries the "you are here" mark.
+    here = next((item["label"] for item in nav_items if not item["tab"] and page_id in item["match"]), "")
+    more_current = f' data-current-section="true" aria-label="更多，目前位於{esc(here)}"' if here else ""
     more = (f'<details class="nav-more"><summary class="nav-item"{more_current}>{icon("more")}'
             f'<span class="nav-label">更多</span><span class="nav-label-short">更多</span></summary>{menu}</details>')
     return f'<nav class="site-nav" aria-label="主要導覽">{"".join(links)}{more}</nav>'

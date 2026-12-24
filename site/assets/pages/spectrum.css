@@ -183,3 +183,19 @@
 .spectrum-table-empty caption { text-align: left; padding-bottom: var(--space-2); font-size: var(--text-small); font-weight: 600; color: var(--color-text-secondary); }
 .spectrum-table-empty th[scope="row"] { font-weight: 600; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border-subtle); }
 .spectrum-table-empty .spectrum-identity { gap: 8px; }
+
+/* ---- 2026-12：22 縣市規模下的定位與收合 ---- */
+.spectrum-city-row { scroll-margin-top: var(--space-4); }
+.spectrum-city-row.is-target .spectrum-city-label { color: var(--color-text-brand); text-decoration: underline; text-underline-offset: 4px; }
+.topic-rank-more > summary {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-3); cursor: pointer; list-style: none;
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 600; color: var(--color-text-brand);
+}
+.topic-rank-more > summary::-webkit-details-marker { display: none; }
+.topic-rank-more[open] > summary { display: none; }
+.topic-picker .select { flex: none; }
+@media (max-width: 699px) {
+  .spectrum-city-row { scroll-margin-top: calc(var(--layout-topbar) + var(--space-2)); }
+  .spectrum-controls .chips[data-control="topics"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding: 6px 0; margin: -6px 0; }
+  .spectrum-controls .select, .topic-picker .select { width: 100%; }
+}

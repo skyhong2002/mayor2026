@@ -185,7 +185,6 @@
   .cand-layout { grid-template-columns: minmax(0, 1fr) 24rem; }
   /* 右側欄每個議題只留前 3 個關鍵字次數，作為比例的依據；完整清單在議題頁 */
   .cand-layout .cand-kw:nth-child(n+4) { display: none; }
-  .cand-jump { display: none; }
 }
 @media (min-width: 1080px) {
   .cand-filters .seg { flex-wrap: wrap; overflow: visible; border-radius: var(--radius-md); }
@@ -222,4 +221,34 @@
 @media (min-width: 1080px) {
   .cand-timeline-grid { grid-template-columns: 17rem minmax(0, 1fr); }
   .cand-aside { order: -1; max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+}
+
+/* ---- 2026-12：窄版先看貼文，統計改為切換；手機檔案頭壓縮 ---- */
+.cand-views { margin-top: var(--space-4); }
+.cand-views > button { min-height: 40px; }
+@media (max-width: 1399px) {
+  .cand-layout[data-view="posts"] > .cand-grid, .cand-layout[data-view="stats"] > .cand-timeline { display: none; }
+  .cand-layout[data-view] > .cand-timeline { margin-top: var(--space-6); }
+}
+@media (min-width: 1400px) { .cand-views { display: none; } }
+.cand-filters-head { gap: var(--space-2); }
+.cand-filters-head .section-title { margin-right: auto; }
+.cand-filter-rows { display: flex; flex-direction: column; gap: var(--space-3); }
+@media (max-width: 699px) {
+  .cand-hero:not(.is-compact) { padding-bottom: var(--space-3); }
+  .cand-hero:not(.is-compact) .cand-accts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-4)); padding: 6px var(--space-4); }
+  .cand-hero:not(.is-compact) .cand-accts::-webkit-scrollbar { display: none; }
+  .cand-hero:not(.is-compact) .cand-actions { margin-top: 0; }
+  .cand-hero .cand-actions .btn-primary { flex: 1 0 auto; min-height: 44px; }
+  .cand-hero .cand-actions .btn:not(.btn-primary, .btn-ghost) { min-height: 44px; }
+  /* 五張統計卡併成一張：標籤在左、數值在右 */
+  .cand-stats { gap: 0 var(--space-6); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+  .cand-stats .stat-tile { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: 6px 0; border: 0; border-radius: 0; background: none; }
+  .cand-stats .stat-label { white-space: nowrap; }
+  .cand-stats .stat-value { font-size: 1.05rem; }
+  .cand-stats .stat-tile:not(:last-child) .stat-hint { display: none; }
+  .cand-stats .stat-tile:last-child { justify-content: flex-start; border-top: 1px solid var(--color-border-subtle); }
+  .cand-stats .stat-tile:last-child .stat-value { margin-left: auto; }
+  .cand-views { display: flex; width: 100%; }
+  .cand-views:not([hidden]) > button { flex: 1 1 0; min-height: 44px; }
 }

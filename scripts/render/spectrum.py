@@ -31,6 +31,7 @@ SEQ_LEGEND = ["0", "<3%", "3–6%", "6–10%", "10–15%", "15–22%", "≥22%"]
 RANGES = [("全部", 0), ("近 30 天", 30), ("近 14 天", 14), ("近 7 天", 7)]
 SSR_POSTS = 30
 PAGE_SIZE = 60
+RANK_LEAD = 12   # rows before 顯示其餘; keeps the post river within reach on phones
 KEEP_POST_KEYS = ("id", "candidateId", "platform", "url", "postedAt", "text", "imageUrl",
                   "imageAspect", "topics", "postingIntent")
 FOOTNOTE = ("顏色深淺＝該議題佔該候選人議題發文的比例（每列各自正規化）；粗框＝該候選人聲量最高的議題；"
@@ -107,7 +108,7 @@ def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Di
         ids = order.get(city["id"]) or []
         if not ids:
             continue
-        rows.append(f'<tr class="spectrum-city-row"><th colspan="{len(topics) + 1}" scope="rowgroup">'
+        rows.append(f'<tr class="spectrum-city-row" data-city-row="{S.esc(city["id"])}"><th colspan="{len(topics) + 1}" scope="rowgroup">'
                     f'<span class="spectrum-city-label chip-city" data-city="{S.esc(city["id"])}">'
                     f'{S.esc(S.city_label(city["id"], False))}</span></th></tr>')
         for cid in ids:
@@ -220,6 +221,11 @@ def render_index(data) -> None:
         f'<div class="filter-row"><span class="filter-label">發文動機</span><div class="chips" data-control="intents">{intent_chips}</div></div>'
         f'<div class="filter-row"><span class="filter-label">排序</span><div class="seg" role="group" aria-label="候選人排序" data-control="sort" '
         f'title="預設排序於每次載入時在兩個中性指標間隨機選擇，避免固定順序暗示立場">{sort_seg}</div></div>'
+        '<div class="filter-row spectrum-jump" hidden><label class="filter-label" for="spectrum-city">跳到</label>'
+        '<select class="select" id="spectrum-city"><option value="">選擇縣市</option>'
+        + "".join(f'<option value="{S.esc(c["id"])}">{S.esc(S.city_label(c["id"], False))}</option>'
+                  for c in data.cities if c.get("candidateIds"))
+        + '</select></div>'
         '<p class="spectrum-status" role="status" aria-live="polite" hidden></p>'
         '</section>'
     )
@@ -233,6 +239,8 @@ def render_index(data) -> None:
         "initial": {cid: {"props": {t: round(v, 6) for t, v in e["props"].items()}, "count": e["count"]}
                     for cid, e in result.items()},
         "intentCounts": intent_counts,
+        # 近 N 天 counts back from the snapshot, not from the reader's clock.
+        "snapshotAt": data.generated_at.isoformat(),
     }
     boot_json = S.json_for_script(boot, separators=(",", ":"))
     lede = ("比較各縣市候選人把公開發文的聲量放在哪些議題上。每一列是一位候選人：格子裡的百分比是該議題佔他／她議題發文的比例"
@@ -365,7 +373,11 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
         '條長以本頁最高者為滿格，深色為主動發文、淺色為回應他方觀點。每列下方為該候選人本議題最常出現的關鍵字。</p>'
         '<div class="legend topic-legend"><span><span class="legend-swatch" style="background:var(--seq-5)"></span>主動發文</span>'
         '<span><span class="legend-swatch" style="background:var(--seq-3)"></span>回應他方觀點</span></div>'
-        f'<ol class="topic-rank-list">{"".join(rank_html)}</ol></section>'
+        f'<ol class="topic-rank-list">{"".join(rank_html[:RANK_LEAD])}</ol>'
+        + (f'<details class="topic-rank-more"><summary>顯示其餘 {len(rank_html) - RANK_LEAD} 位候選人</summary>'
+           f'<ol class="topic-rank-list" start="{RANK_LEAD + 1}">{"".join(rank_html[RANK_LEAD:])}</ol></details>'
+           if len(rank_html) > RANK_LEAD else "")
+        + "</section>"
     )
 
     # -- keywords overall
@@ -388,7 +400,7 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
             n = counts.get(c["id"], 0)
             if n:
                 picker_chips.append(S.render_chip(c["name"], pressed=False, count=n, cls="topic-pick", party=c.get("party"),
-                                                  attrs={"data-candidate": c["id"], "data-count": n}))
+                                                  attrs={"data-candidate": c["id"], "data-count": n, "data-city": c.get("city")}))
         ctx = data.post_ctx()
         ssr = "".join(S.render_post(p, ctx) for p in posts[:SSR_POSTS])
         more_hidden = "" if len(posts) > SSR_POSTS else " hidden"

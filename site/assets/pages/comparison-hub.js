@@ -9,6 +9,8 @@
   let closeTimer = null;
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+  // Without a hovering pointer the first tap previews; a second tap (or the button) opens the county.
+  const tapPreviews = () => isMobile() || window.matchMedia('(hover: none)').matches;
   const isMobile = () => window.matchMedia('(max-width: 699px)').matches;
   const candidatesFrom = (el) => {
     try { return JSON.parse(el.dataset.candidates || '[]'); }
@@ -23,14 +25,13 @@
     const name = el.querySelector('.map-city-name')?.textContent || '';
     const rows = candidates.map((candidate) => {
       const portrait = candidate.avatar
-        ? `<img class="map-preview-avatar" src="${candidate.avatar}" alt="" width="34" height="34" loading="lazy">`
+        ? `<img class="map-preview-avatar" src="${esc(candidate.avatar)}" alt="" width="34" height="34" loading="lazy">`
         : `<span class="map-preview-avatar" aria-hidden="true">${esc((candidate.name || '').slice(0, 1))}</span>`;
       const number = candidate.number == null ? '' : `號次 ${candidate.number} · `;
       const posts = candidate.postCount ? `${candidate.postCount.toLocaleString()} 則貼文` : '尚無收錄貼文';
-      const safePortrait = candidate.avatar ? `<img class="map-preview-avatar" src="${esc(candidate.avatar)}" alt="" width="34" height="34" loading="lazy">` : portrait;
-      return `<li class="map-preview-candidate">${safePortrait}<span><strong>${esc(candidate.name)}</strong><small>${esc(number)}${esc(candidate.party || '政黨資料待確認')} · ${esc(posts)}</small></span></li>`;
+      return `<li class="map-preview-candidate">${portrait}<span><strong>${esc(candidate.name)}</strong><small>${esc(number)}${esc(candidate.party || '政黨資料待確認')} · ${esc(posts)}</small></span></li>`;
     }).join('');
-    previewBody.innerHTML = `<p class="map-preview-kicker">候選人預覽</p><h3 class="map-preview-title">${esc(name)}</h3><ul class="map-preview-candidates">${rows}</ul><a class="map-preview-link" href="${esc(el.dataset.path)}">進入 ${esc(name)} 政見比較 <span aria-hidden="true">↗</span></a>`;
+    previewBody.innerHTML = `<p class="map-preview-kicker">候選人預覽</p><h2 class="map-preview-title">${esc(name)}</h2><ul class="map-preview-candidates">${rows}</ul><a class="map-preview-link" href="${esc(el.dataset.path)}">進入${esc(name)}政見比較 <span aria-hidden="true">→</span></a>`;
     preview.hidden = false;
   };
   const hide = () => {
@@ -47,7 +48,13 @@
     el.addEventListener('mouseleave', () => { if (!isMobile()) hide(); });
     el.addEventListener('focus', () => show(el));
     el.addEventListener('blur', () => { if (!isMobile()) hide(); });
-    el.addEventListener('click', () => show(el));
+    el.addEventListener('click', (event) => {
+      if (!tapPreviews() || (active === el.dataset.city && el.dataset.previewed)) return;
+      event.preventDefault();
+      callouts.forEach((item) => { delete item.dataset.previewed; });
+      el.dataset.previewed = 'true';
+      show(el);
+    });
   });
   regions.forEach((region) => {
     const slug = (region.getAttribute('href') || '').split('/').filter(Boolean).pop();
@@ -58,7 +65,7 @@
     region.addEventListener('focus', () => show(callout));
     region.addEventListener('blur', () => { if (!isMobile()) hide(); });
     region.addEventListener('click', (event) => {
-      if (isMobile()) {
+      if (tapPreviews()) {
         event.preventDefault();
         show(callout);
       }

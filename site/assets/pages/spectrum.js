@@ -57,7 +57,7 @@
     }
 
     function compute() {
-      var cutoff = state.range ? Date.now() - state.range * 86400000 : null;
+      var cutoff = state.range ? (tsOf(boot.snapshotAt) || Date.now()) - state.range * 86400000 : null;
       var per = {};
       var intentCounts = {};
       indexPosts.forEach(function (post) {
@@ -108,7 +108,7 @@
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }
-    function cityLabel(id) { return (MO.CITY_SHORT[id] || id) + "市"; }
+    function cityLabel(id) { return MO.CITY_LABELS[id] || id; }
 
     function tableHTML(res, topics) {
       var head = topics.map(function (t) {
@@ -118,7 +118,7 @@
       boot.cities.forEach(function (city) {
         var ids = ordered(city.candidateIds);
         if (!ids.length) return;
-        rows += '<tr class="spectrum-city-row"><th colspan="' + (topics.length + 1) + '" scope="rowgroup"><span class="spectrum-city-label chip-city" data-city="' +
+        rows += '<tr class="spectrum-city-row" data-city-row="' + esc(city.id) + '"><th colspan="' + (topics.length + 1) + '" scope="rowgroup"><span class="spectrum-city-label chip-city" data-city="' +
           esc(city.id) + '">' + esc(cityLabel(city.id)) + "</span></th></tr>";
         ids.forEach(function (cid) {
           var c = cands[cid];
@@ -173,7 +173,8 @@
       var scrollLeft = scroller ? scroller.scrollLeft : 0;
       if (!topics.length) {
         view.innerHTML = '<div class="empty"><p class="empty-title">目前的篩選條件下沒有任何議題資料</p>' +
-          '<p class="empty-body">試著放寬時間範圍，或恢復部分議題與發文動機。</p></div>';
+          '<p class="empty-body">試著放寬時間範圍，或恢復部分議題與發文動機。</p>' +
+          '<button class="btn btn-sm" type="button" data-spectrum-reset>恢復預設條件</button></div>';
         return;
       }
       view.innerHTML = tableHTML(result, topics) + cardsHTML(result);
@@ -246,7 +247,8 @@
         return indexPosts;
       }).catch(function (err) {
         indexPromise = null;
-        setStatus("無法取得議題索引，請稍後再試。", false);
+        setStatus('<span><strong>無法取得議題索引</strong>，下方仍是先前的結果，尚未套用目前的篩選。</span>' +
+          '<button class="btn btn-sm" type="button" data-retry>重試</button>', false);
         if (window.console) console.warn("spectrum: topic-index failed", err);
         throw err;
       });
@@ -268,6 +270,7 @@
     controls.addEventListener("click", function (ev) {
       var b = ev.target.closest("button");
       if (!b || !controls.contains(b)) return;
+      if (b.hasAttribute("data-retry")) { recompute(); return; }
       if (b.hasAttribute("data-range")) {
         var r = +b.getAttribute("data-range");
         if (r === state.range) return;
@@ -288,6 +291,25 @@
         syncControls();
         render();
       }
+    });
+
+    var jump = doc.getElementById("spectrum-city");
+    if (jump) {
+      MO.qs(".spectrum-jump", controls).hidden = false;
+      jump.addEventListener("change", function () {
+        var row = jump.value && MO.qs('[data-city-row="' + jump.value + '"]', view);
+        if (!row) return;
+        MO.qsa(".is-target", view).forEach(function (r) { r.classList.remove("is-target"); });
+        row.classList.add("is-target");
+        row.scrollIntoView({ block: "start" });
+      });
+    }
+    view.addEventListener("click", function (ev) {
+      if (!ev.target.closest("[data-spectrum-reset]")) return;
+      state.range = 0; state.excluded = {}; state.excluded[boot.fallback] = true; state.excludedIntents = {};
+      recompute();
+      var first = MO.qs("[data-control=range] button", controls);
+      if (first) first.focus();
     });
 
     // Neutral default ordering: SSR is sorted by 最新更新; re-pick at random per load.
@@ -405,6 +427,41 @@
         if (my === token) busy = false;
         updateMore();
       });
+    }
+
+    // 60 candidates: narrow the picker by county, and fold a long list.
+    var PICK_LEAD = 12;
+    var cities = [];
+    chips.forEach(function (c) { var s = c.getAttribute("data-city"); if (s && cities.indexOf(s) === -1) cities.push(s); });
+    if (picker && chips.length - 1 > PICK_LEAD && cities.length > 1) {
+      cities.sort(function (a, b) { return MO.CITY_ORDER.indexOf(a) - MO.CITY_ORDER.indexOf(b); });
+      var sel = doc.createElement("select"), all = doc.createElement("button"), unfolded = false;
+      sel.className = "select"; sel.setAttribute("aria-label", "依縣市縮小候選人選單");
+      sel.innerHTML = '<option value="">全部縣市</option>' + cities.map(function (s) {
+        return '<option value="' + esc(s) + '">' + esc(MO.CITY_LABELS[s] || s) + "</option>";
+      }).join("");
+      all.type = "button"; all.className = "btn btn-sm btn-ghost";
+      var syncPick = function () {
+        var n = 0, folded = 0;
+        chips.forEach(function (c) {
+          var cid = c.getAttribute("data-candidate");
+          if (!cid) return;
+          var fits = !sel.value || c.getAttribute("data-city") === sel.value;
+          var show = fits && (sel.value || unfolded || n < PICK_LEAD);
+          if (fits) n++;
+          if (fits && !show && !selected[cid]) folded++;
+          c.hidden = !(show || selected[cid]);   // a chosen candidate never disappears
+        });
+        all.hidden = !!sel.value || (!folded && !unfolded);
+        all.textContent = unfolded ? "收合" : "再顯示 " + folded + " 位";
+        all.setAttribute("aria-expanded", String(unfolded));
+      };
+      sel.addEventListener("change", syncPick);
+      all.addEventListener("click", function () { unfolded = !unfolded; syncPick(); });
+      var chipBox = MO.qs(".chips", picker);
+      picker.insertBefore(sel, chipBox);
+      chipBox.appendChild(all);
+      syncPick();
     }
 
     if (moreBtn) moreBtn.addEventListener("click", loadMore);

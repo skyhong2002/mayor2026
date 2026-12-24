@@ -44,6 +44,24 @@
     });
   }
 
+  /* ---------- 貼文 / 議題比例與節奏 switch (<1400px) ---------- */
+  function initViews() {
+    var seg = MO.qs(".cand-views"), layout = MO.qs(".cand-layout");
+    if (!seg || !layout) return;
+    function show(view) {
+      layout.setAttribute("data-view", view);
+      MO.qsa("[data-cand-view]", seg).forEach(function (b) {
+        b.setAttribute("aria-pressed", b.getAttribute("data-cand-view") === view ? "true" : "false");
+      });
+    }
+    seg.hidden = false;
+    show("posts");
+    seg.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-cand-view]");
+      if (b) show(b.getAttribute("data-cand-view"));
+    });
+  }
+
   /* ---------- timeline ---------- */
   function initTimeline() {
     var section = MO.qs(".cand-timeline");
@@ -137,6 +155,7 @@
     statusEl.hidden = true;
     feed.parentNode.insertBefore(statusEl, feed);
     var lastTask = null;
+    var queued = null;       // newest request made while another one was loading
     function showStatus(kind) {
       if (!kind) { statusEl.hidden = true; statusEl.innerHTML = ""; feed.removeAttribute("aria-busy"); return; }
       statusEl.hidden = false;
@@ -154,7 +173,8 @@
     }
 
     function run(task) {
-      if (busy) return Promise.resolve();
+      // Controls already show the new filter, so it must be applied once the current load ends.
+      if (busy) { queued = task; return Promise.resolve(); }
       busy = true;
       // A failed candidates.json request must not poison every retry: ask again after a rejection.
       byIdReady = byIdReady.catch(function () { return MO.loadCandidates(); });
@@ -171,10 +191,12 @@
         busy = false;
         if (more) more.removeAttribute("aria-busy");
         updateUI(list());
+        if (queued) { var next = queued; queued = null; return run(next); }
       });
     }
 
     function loadMore() {
+      if (busy) return Promise.resolve();
       return run(function () {
         limit = shown + STEP;
         return ensure(filtered() ? Infinity : limit).then(function () {
@@ -212,7 +234,23 @@
     var topicGroup = MO.qs('[data-group="topic"]', form);
     var intentSeg = MO.qs(".seg", form);
 
+    // Narrow screens: keyword search stays, the chip rows fold so posts start sooner.
+    var fold = MO.qs(".cand-filter-toggle", form), rowsEl = MO.qs(".cand-filter-rows", form);
+    var narrow = window.matchMedia ? matchMedia("(max-width: 1079px)") : { matches: false };
+    var rowsOpen = false;
+    function syncFold() {
+      if (!fold || !rowsEl) return;
+      var n = (state.platform ? 1 : 0) + (state.intent ? 1 : 0) + state.topics.length;
+      fold.hidden = !narrow.matches;
+      rowsEl.hidden = narrow.matches && !rowsOpen;
+      fold.setAttribute("aria-expanded", rowsEl.hidden ? "false" : "true");
+      MO.qs("[data-toggle-label]", fold).textContent = (rowsEl.hidden ? "更多條件" : "收合條件") + (n ? "（已選 " + n + "）" : "");
+    }
+    if (fold) fold.addEventListener("click", function () { rowsOpen = !rowsOpen; syncFold(); });
+    if (narrow.addEventListener) narrow.addEventListener("change", syncFold);
+
     function syncControls() {
+      syncFold();
       setPressed(platGroup, "data-platform", state.platform);
       setPressed(intentSeg, "data-intent", state.intent);
       MO.qsa("[data-topic]", topicGroup).forEach(function (b) {
@@ -293,7 +331,7 @@
     if (filtered()) rerender(); else updateUI([]);
   }
 
-  function init() { initActivity(); initTimeline(); }
+  function init() { initActivity(); initViews(); initTimeline(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

@@ -1,0 +1,107 @@
+"""Task-first navigation, comparison coverage disclosure and cross-page links."""
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from home_fixture import HomeData, build_fixture
+from render import comparison, shell as S
+from test_issue_comparisons import fixture
+
+ASSETS = Path(__file__).resolve().parents[1] / "site" / "assets"
+
+
+class NavigationTests(unittest.TestCase):
+    def test_phone_tabs_put_roster_and_comparison_first(self):
+        self.assertEqual([i["id"] for i in S.nav_items if i["tab"]], ["home", "elections", "comparison", "spectrum"])
+
+    def test_more_menu_names_the_current_page_when_it_has_no_tab(self):
+        self.assertIn('aria-label="更多，目前位於候選人帳號"', S.render_nav("candidate"))
+        self.assertIn('aria-label="更多，目前位於資料狀態"', S.render_nav("status"))
+        self.assertNotIn("data-current-section", S.render_nav("elections"))
+
+    def test_roster_link_needs_a_built_mayoral_list(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(S, "SITE_ROOT", Path(tmp)):
+            self.assertEqual(S.mayor_roster_path("taipei"), "")
+            S.write_text("api/elections/2026/index.json", json.dumps({"counties": [
+                {"id": "taipei", "count": 6, "categories": {"municipal-mayor": 6}},
+                {"id": "yilan", "count": 9, "categories": {"county-councilor": 9}},
+                {"id": "hualien", "count": 0, "categories": {}}]}))
+            self.assertEqual(S.mayor_roster_path("taipei"), "/elections/taipei/municipal-mayor/")
+            self.assertEqual(S.mayor_roster_path("yilan"), "")
+            self.assertEqual(S.mayor_roster_path("hualien"), "")
+            self.assertEqual(S.mayor_roster_path("../etc"), "")
+
+
+class HomeOrientationTests(unittest.TestCase):
+    def test_home_states_its_purpose_and_links_both_main_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = HomeData()
+            county = {"id": "yilan-fixture", "city": "yilan", "name": "宜蘭測試候選人", "party": "", "avatarUrl": None}
+            data.candidates.append(county)
+            data.by_id[county["id"]] = county
+            data.posts[county["id"]] = []
+            html = build_fixture(Path(tmp), data).read_text()
+        self.assertIn("<h1>縣市長候選人官方發文</h1>", html)
+        tasks = html[html.index('class="home-tasks"'):html.index("</header>", html.index('class="home-tasks"'))]
+        self.assertIn('href="/elections/"', tasks)
+        self.assertIn('href="/compare/"', tasks)
+        self.assertIn('<option value="city:yilan">宜蘭縣</option>', html)
+        self.assertNotIn('data-mcol="city:yilan"', html)
+
+
+class ComparisonCoverageTests(unittest.TestCase):
+    def render(self, data, **kwargs):
+        with tempfile.TemporaryDirectory() as tmp:
+            comparison.render_review(data, Path(tmp), **kwargs)
+            avatars = [p.read_text() for p in Path(tmp).rglob("comparison-avatars/*.svg")]
+            return (Path(tmp) / "compare/taipei/index.html").read_text(), avatars
+
+    def test_hidden_candidates_are_disclosed(self):
+        data = fixture()
+        sourced = {s["candidateId"] for s in data["sources"]}
+        missing = len(data["candidates"]) - len(sourced)
+        self.assertGreater(missing, 0)
+        html, _ = self.render(data)
+        self.assertIn(f"{missing} 位尚未取得可引用的公開來源", html)
+        self.assertIn("這不代表沒有政見", html)
+        self.assertIn(f"{len(sourced)} / {len(data['candidates'])}", html)
+
+    def test_everyone_is_listed_when_nobody_has_sources(self):
+        candidates = [{"id": "a"}, {"id": "b"}]
+        self.assertEqual(comparison.listed_ids(candidates, comparison.Counter()), {"a", "b"})
+        self.assertEqual(comparison.listed_ids(candidates, comparison.Counter({"b": 1})), {"b"})
+
+    def test_only_tracked_candidates_link_to_a_post_page(self):
+        html, _ = self.render(fixture(), tracked={"c1"})
+        self.assertIn("/taipei/c1/", html)
+        self.assertNotIn("/taipei/c2/", html)
+
+    def test_fallback_portraits_share_one_neutral_colour(self):
+        _, avatars = self.render(fixture())
+        self.assertGreater(len(avatars), 1)
+        fills = {tuple(re.findall(r'fill="(#[0-9A-F]+)"', svg)) for svg in avatars}
+        self.assertEqual(fills, {("#E4E2EC", "#47455A")})
+        self.assertFalse(any("hsl(" in svg for svg in avatars))
+
+
+class ClientContractTests(unittest.TestCase):
+    def test_spectrum_keeps_official_county_names_and_snapshot_time(self):
+        script = (ASSETS / "pages/spectrum.js").read_text()
+        self.assertIn("return MO.CITY_LABELS[id] || id;", script)
+        self.assertIn("boot.snapshotAt", script)
+
+    def test_comparison_text_never_drops_below_thirteen_pixels(self):
+        css = (ASSETS / "pages/comparison.css").read_text()
+        rules = [line for line in css.splitlines() if "taiwan-map-label" not in line]
+        sizes = [float(v) for v in re.findall(r"font-size:\s*([\d.]+)px", "\n".join(rules))]
+        self.assertGreaterEqual(min(sizes), 13)
+
+
+if __name__ == "__main__":
+    unittest.main()

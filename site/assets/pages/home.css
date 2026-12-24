@@ -20,18 +20,22 @@
 .page-home .story-item:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 /* compact meta line: snapshot + (phone) city switcher */
-.deck-meta {
-  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  min-width: 0; padding: 0 2px var(--space-2);
+.home-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6);
+  min-width: 0; padding: var(--space-3) 2px 0;
 }
-.deck-meta .snapshot { margin: 0; min-width: 0; line-height: 1.6; font-size: var(--text-small); color: var(--color-text-secondary); }
-.deck-meta .snapshot time {
+.home-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--space-4); min-width: 0; }
+.home-title h1 { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.home-tasks { flex: none; display: flex; gap: var(--space-2); }
+.home-tasks .btn { min-height: 36px; }
+.home-head .snapshot { margin: 0; min-width: 0; line-height: 1.6; font-size: var(--text-small); color: var(--color-text-secondary); }
+.home-head .snapshot time {
   display: inline-flex; align-items: center; margin-right: 2px; padding: 1px 8px; border-radius: var(--radius-pill);
   background: var(--color-surface-brand); color: var(--color-text-brand); font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.deck-meta .snapshot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-left: 4px; }
-.deck-meta .snapshot a:hover { color: var(--color-text-primary); }
-.deck-seg { display: none; }
+.home-head .snapshot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-left: 4px; }
+.home-head .snapshot a:hover { color: var(--color-text-primary); }
+.deck-switch { display: none; }
 
 .deck-banner { flex: none; margin: 0 0 var(--space-3); align-items: center; }
 .deck-banner p { margin: 0; }
@@ -101,8 +105,17 @@
 /* phone: one column, a city switcher on top, filter panel as an in-flow drawer */
 @media (max-width: 699px) {
   .page-home .story-strip { padding-top: var(--space-2); }
-  .deck-meta { flex-direction: column-reverse; align-items: stretch; gap: var(--space-2); padding-bottom: var(--space-1); }
-  .deck-seg:not([hidden]) { display: flex; width: auto; }
+  .home-head { flex-direction: column; align-items: stretch; gap: var(--space-2); padding-top: var(--space-2); }
+  .home-title { flex-direction: column; }
+  .home-title h1 { font-size: 1.2rem; }
+  .home-tasks .btn { flex: 1 1 0; min-height: 44px; }
+  .deck-switch:not([hidden]) { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-bottom: var(--space-1); }
+  .deck-seg { flex: 1 1 0; min-width: 0; }
+  .deck-county {
+    flex: none; width: 6.9rem; min-height: 46px; padding: 0 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill);
+    background: var(--color-surface); color: var(--color-text-secondary); font-size: 1rem; font-weight: 600;
+  }
+  .deck-county.is-active { border-color: var(--color-action-primary); color: var(--color-text-brand); }
   .deck-seg > button { flex: 1 0 auto; padding: 0 12px; min-height: 40px; }
   .deck-seg > button::before { content: ""; position: absolute; inset: -2px 0; }
   .deck-seg > button { position: relative; }
@@ -117,16 +130,14 @@
 }
 
 .snap-short { display: none; }
-@media (max-width: 699px) {
-  /* 手機：快照說明縮成一行，貼文更早出現 */
+@media (max-width: 1699px) {
   .snap-long { display: none; }
   .snap-short { display: inline; }
-  .deck-meta .snapshot { font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 699px) {
+  /* 手機：快照說明縮成一行，貼文更早出現 */
+  .home-head .snapshot { font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .snap-year, .snap-tz, .snap-label { display: none; }
-  .deck-meta .snapshot time { padding: 0 6px; }
+  .home-head .snapshot time { padding: 0 6px; }
   .story-legend { display: none; }
 }
-
-/* 首頁 → /elections/ 入口（九合一全部候選人） */
-.deck-elections { flex: 0 0 auto; gap: 6px; font-weight: 600; white-space: nowrap; }
-.deck-elections .icon { width: 16px; height: 16px; }

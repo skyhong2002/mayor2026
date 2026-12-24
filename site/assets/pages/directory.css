@@ -38,7 +38,7 @@
 .acct::before { content: ""; position: absolute; inset: -6px -2px; }
 .acct .icon { width: 18px; height: 18px; }
 .acct:hover { background: var(--color-surface-soft); color: var(--color-text-primary); text-decoration: none; }
-.acct[data-verification="unverified"] { color: var(--color-text-muted); opacity: 0.45; }
+.acct[data-verification="unverified"] { color: var(--color-text-muted); opacity: 0.7; }
 .acct[data-verification="unverified"]:hover { opacity: 1; }
 .acct-legend-dim { color: var(--color-text-muted); opacity: 0.7; font-weight: 700; }
 .page-lede b { color: var(--color-text-primary); font-weight: 700; }
@@ -48,6 +48,9 @@
 /* Phone: rows become compact cards */
 @media (max-width: 699px) {
   .dir-sort > .small { display: none; }
+  .dir-filters .filter-row { flex-wrap: nowrap; }
+  .dir-filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 0; margin: -6px 0; }
+  .dir-filters .chips::-webkit-scrollbar { display: none; }
   .directory-table thead { display: none; }
   .directory-table, .directory-table tbody { display: block; }
   .directory-table tr {

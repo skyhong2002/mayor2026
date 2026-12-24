@@ -149,10 +149,18 @@ def active_cities(data) -> List[str]:
 
 
 def city_seg(data) -> str:
+    """Phone city switcher: 全部 + six municipalities as tabs, the other counties in one select."""
+    others = [c for c in active_cities(data) if c not in S.SIX_CITIES]
     btns = ['<button type="button" data-mcol="all" aria-pressed="true">全部</button>']
     btns += [f'<button type="button" data-mcol="city:{c}" aria-pressed="false">{S.city_label(c)}</button>'
-             for c in active_cities(data)]
-    return f'<div class="seg deck-seg" role="group" aria-label="切換城市" hidden>{"".join(btns)}</div>'
+             for c in S.SIX_CITIES]
+    select = ""
+    if others:
+        options = "".join(f'<option value="city:{c}">{S.city_label(c, False)}</option>' for c in others)
+        select = ('<select class="deck-county" aria-label="其他縣市"><option value="">其他縣市</option>'
+                  f'{options}</select>')
+    return ('<div class="deck-switch" hidden>'
+            f'<div class="seg deck-seg" role="group" aria-label="切換城市">{"".join(btns)}</div>{select}</div>')
 
 
 def boot_json(data) -> str:
@@ -174,22 +182,22 @@ def render(data) -> None:
     write_bundles(data, by_city)
 
     snap = S.fmt_time_tpe(data.generated_at.isoformat(), True)
-    meta = (
-        '<div class="deck-meta">'
-        # Phones get one line: 快照 11/11 06:02・非官方・AI 分類 關於 (year, time zone and long text hidden).
+    head = (
+        '<header class="home-head"><div class="home-title"><h1>縣市長候選人官方發文</h1>'
+        # Below 1700px one short line: 快照 11/11 06:02・非官方・AI 分類 關於.
         f'<p class="snapshot"><span class="snap-label">資料</span>快照 <time datetime="{S.esc(data.generated_at.isoformat())}">'
         f'<span class="snap-year">{S.esc(snap.split("/", 1)[0])}/</span>{S.esc(snap.split("/", 1)[-1])}'
         '<span class="snap-tz">（GMT+8）</span></time>'
         '<span class="snap-long">・非官方觀測站，貼文皆連回原文；議題與動機為 AI 分類，僅供參考。</span>'
         '<span class="snap-short">・非官方・AI 分類</span>'
         '<a href="/about/"><span class="snap-label">關於</span>本站</a></p>'
-        f'<a class="chip chip-soft deck-elections" href="/elections/">{S.icon("ballot")}<span>2026 全部候選人與號次</span></a>'
-        f'{city_seg(data)}</div>'
-        '<div class="notice deck-banner" data-tone="info" hidden></div>'
+        '</div><nav class="home-tasks" aria-label="常用入口">'
+        f'<a class="btn btn-sm" href="/elections/">{S.icon("ballot")}<span>查候選人號次</span></a>'
+        f'<a class="btn btn-sm" href="/compare/">{S.icon("match")}<span>比較政見</span></a></nav></header>'
     )
+    controls = city_seg(data) + '<div class="notice deck-banner" data-tone="info" hidden></div>'
     body = (
-        '<h1 class="sr-only">2026 地方選舉官方來源觀測站：直轄市長與縣市長候選人官方帳號最新貼文</h1>'
-        + story_strip(data) + meta + deck(data, by_city) + boot_json(data)
+        head + story_strip(data) + controls + deck(data, by_city) + boot_json(data)
         + '<noscript><p class="snapshot">啟用 JavaScript 後可篩選、增減欄位與載入更多貼文；'
           '也可以到<a href="/source/">候選人目錄</a>瀏覽每位候選人的完整貼文。</p></noscript>'
     )

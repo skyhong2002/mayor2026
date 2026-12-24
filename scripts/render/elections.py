@@ -163,9 +163,9 @@ def render_hub(index: dict[str, Any]) -> None:
         rec_note = (f'<div class="notice" data-tone="warn"><p>對帳中：{rec.get("pendingSource", 0):,} 位登記者的號次公告尚未取得、'
                     f'{rec.get("unexplained", 0):,} 筆差異待確認。詳見 <a href="/api/elections/2026/reconciliation.json">對帳報告</a>。</p></div>')
     body = (
-        '<header class="el-hero"><p class="eyebrow">候選人名單 · 11 月 28 日投票</p>'
-        '<h1>找到你的候選人。</h1>'
-        f'<p>搜尋姓名，或依縣市查名單與號次。<span class="el-total">已取得號次公告 {index["count"]:,} 位</span></p></header>'
+        '<header class="el-hero"><p class="eyebrow">2026 地方選舉 · 投票日 2026/11/28</p>'
+        '<h1>查候選人與號次</h1>'
+        f'<p>搜尋姓名，或依縣市查名單與號次。<span class="el-total">已取得號次公告 {index["count"]:,} 位；只收選前公告，不含開票結果。</span></p></header>'
         + _freshness(gen)
         + ('<details class="el-coverage"><summary>收錄範圍：部分號次公告待補</summary>' + rec_note + '</details>' if rec_note else '')
         + _search_box(index=index)

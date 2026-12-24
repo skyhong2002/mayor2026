@@ -25,6 +25,8 @@
   var addBtn = addWrap && qs(".feed-col-add", addWrap);
   var addMenu = addWrap && qs(".addcol-menu", addWrap);
   var seg = qs(".deck-seg");
+  var switcher = qs(".deck-switch");
+  var countySel = qs(".deck-county");
   var banner = qs(".deck-banner");
   var strip = qs(".story-strip");
 
@@ -464,8 +466,13 @@
   /* ---------------- chrome: seg, strip, banner ---------------- */
   function syncSeg() {
     if (!seg) return;
-    seg.hidden = false;
+    if (switcher) switcher.hidden = false;
     var pk = phoneKey();
+    if (countySel) {
+      countySel.value = pk;
+      if (countySel.selectedIndex < 0) countySel.value = "";
+      countySel.classList.toggle("is-active", !!countySel.value);
+    }
     qsa("[data-mcol]", seg).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mcol") === pk ? "true" : "false"); });
   }
   function syncStrip() {
@@ -591,16 +598,19 @@
     var id = a.getAttribute("data-candidate");
     go(a.getAttribute("aria-current") === "true" ? "/" : "/?candidate=" + encodeURIComponent(id));
   });
-  if (seg) seg.addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-mcol]");
-    if (!b) return;
-    var k = b.getAttribute("data-mcol");
+  function chooseCity(k) {
+    if (!validKey(k)) return;
     state.m = k;
     if (state.transient) { history.pushState(null, "", "/"); state.cols = saved.cols; state.transient = false; state.phoneK = null; state.cityView = null; }
     save();
     renderDeck();
     window.scrollTo({ top: 0 });
+  }
+  if (seg) seg.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-mcol]");
+    if (b) chooseCity(b.getAttribute("data-mcol"));
   });
+  if (countySel) countySel.addEventListener("change", function () { chooseCity(countySel.value || "all"); });
   if (banner) banner.addEventListener("click", function (ev) {
     if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
   });

@@ -358,7 +358,7 @@
 
   /* Horizontal scrollers (chip rows, segmented controls) that are clipped get a
      fading edge so the hidden options read as "more to the right/left". */
-  var HSCROLL = ".chips, .seg, .topic-nav, .story-strip, .spectrum-scroll";
+  var HSCROLL = ".chips, .cand-accts, .seg, .topic-nav, .story-strip, .spectrum-scroll";
   function syncScrollEdges(el) {
     var max = el.scrollWidth - el.clientWidth;
     var on = max > 2;
