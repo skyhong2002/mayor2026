@@ -149,6 +149,7 @@ def mask_comparisons(stage: Path, masker: Masker) -> None:
     import comparison_races
     from build_issue_comparisons import split_source
     root = stage / "data/comparisons"
+    (root / "website-sources.json").unlink()  # collection input with real sites; pages do not read it
     for path in sorted(root.glob("*.json.gz")):
         if path.name.endswith("-facets.json.gz"):
             continue
@@ -227,6 +228,11 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
     rewrite_csv(stage / "data/elections/2026/candidates.csv", ballot)
     rewrite_csv(stage / "data/elections/2026/registered.csv",
                 lambda r: {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"])})
+    report_path = stage / "data/elections/2026/reconciliation.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    for issue in report.get("issues") or []:
+        issue.update(name=masker.name(issue["name"]) if issue.get("name") else "", explanation="", evidence="", note="")
+    report_path.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     mask_comparisons(stage, masker)
 
     feeds = stage / "data/feeds"
@@ -310,9 +316,31 @@ def build_api(stage: Path) -> None:
 
 def export(stage: Path, out: Path) -> None:
     shutil.rmtree(out, ignore_errors=True)
-    for rel in ("data/sources", "data/elections", "data/comparisons", "site/api", "site/feeds", "site/data/elections",
+    # Named files only: the other source files (raw announcements, research notes) are full of real names.
+    for rel in ("data/sources/candidates.csv", "data/sources/watchlist_accounts.csv", "data/sources/policy_questions.json",
+                "data/elections/2026/candidates.csv", "data/elections/2026/registered.csv",
+                "data/elections/2026/reconciliation.json", "data/elections/2026/sources.json"):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(stage / rel, out / rel)
+    for rel in ("data/comparisons", "site/api", "site/feeds", "site/data/elections",
                 "site/assets/feed-images", "site/assets/source-avatars", "site/assets/comparison-avatars"):
         shutil.copytree(stage / rel, out / rel)
+
+
+def leaks(root: Path, masker: Masker) -> list[str]:
+    """Real names, candidate IDs or party names left in any exported text file."""
+    real = {n for n in masker.names if len(n) >= 3} - set(masker.names.values())
+    ids = re.compile("|".join(sorted(map(re.escape, masker.cids), key=len, reverse=True)))
+    found = []
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix not in {".json", ".csv", ".xml", ".gz"}:
+            continue
+        raw = path.read_bytes()
+        text = (gzip.decompress(raw) if path.suffix == ".gz" else raw).decode("utf-8")
+        hits = (set(re.findall(r"[\u3400-\u9fff·．]{3,}", text)) & real) | set(ids.findall(text))
+        if hits:
+            found.append(f"{path.relative_to(root)}: {len(hits)}")
+    return found
 
 
 def main() -> int:
@@ -322,6 +350,8 @@ def main() -> int:
     parser.add_argument("--ref", default="origin/data")
     args = parser.parse_args()
     src, out = args.src.resolve(), args.out.resolve()
+    if src == out or src in out.parents:
+        parser.error("OUT must be outside the checkout: it holds real data while it is being built")
     stage = out / "stage"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
@@ -330,16 +360,23 @@ def main() -> int:
             (shutil.copytree if item.is_dir() else shutil.copy2)(item, stage / item.name)
     shutil.copytree(src / "site/assets", stage / "site/assets", ignore=shutil.ignore_patterns("feed-images", "source-avatars"))
     sys.path.insert(0, str(stage / "scripts"))
-    masker = mask_stage(stage, src, args.ref)
-    build_api(stage)
-    export(stage, out / "full")
-    for name in ("social_feed_inbox.jsonl", "social_candidates.jsonl"):
-        (stage / "data/feeds" / name).write_text("")
-    build_api(stage)
-    export(stage, out / "empty")
+    try:
+        masker = mask_stage(stage, src, args.ref)
+        build_api(stage)
+        export(stage, out / "full")
+        for name in ("social_feed_inbox.jsonl", "social_candidates.jsonl"):
+            (stage / "data/feeds" / name).write_text("")
+        build_api(stage)
+        export(stage, out / "empty")
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    found = leaks(out / "full", masker) + leaks(out / "empty", masker)
+    if found:
+        for name in ("full", "empty"):
+            shutil.rmtree(out / name)
+        raise SystemExit("real names or IDs left in the export, nothing kept:\n" + "\n".join(found[:20]))
     # Names to look for when checking that nothing leaked; never commit this file.
     (out / "real-names.json").write_text(json.dumps({"ids": masker.cids, "names": masker.names, "parties": masker.parties}, ensure_ascii=False))
-    shutil.rmtree(stage)
     print(out)
     return 0
 

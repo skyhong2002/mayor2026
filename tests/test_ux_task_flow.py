@@ -52,6 +52,8 @@ class HomeOrientationTests(unittest.TestCase):
         self.assertIn('href="/elections/"', tasks)
         self.assertIn('href="/compare/"', tasks)
         self.assertIn('<option value="city:yilan">宜蘭縣</option>', html)
+        # A bare number on a portrait would read as a ballot number.
+        self.assertNotIn("story-badge", html)
         self.assertNotIn('data-mcol="city:yilan"', html)
 
 
@@ -106,6 +108,37 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertFalse(any("hsl(" in svg for svg in avatars))
 
 
+class SourceReasonTests(unittest.TestCase):
+    def test_kept_posts_are_only_mentioned_when_there_are_some(self):
+        reason = "尚無此官網的文章解析器"
+        self.assertEqual(S.plain_reason(reason), "本站目前無法自動讀取這個官網")
+        self.assertIn("先前收錄的 12 則仍保留", S.plain_reason(reason, 12))
+        self.assertEqual(S.plain_reason("其他原因", 3), "其他原因")
+
+
+class FixturePrivacyTests(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs/design-review/tools"))
+        import make_fixture
+        self.tool = make_fixture
+
+    def test_leftover_real_names_and_ids_are_found(self):
+        masker = mock.Mock(names={"真實姓名": "林甲一"}, cids={"real-person": "sample-taipei-1"})
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.json").write_text('{"name": "林甲一", "id": "sample-taipei-1"}')
+            self.assertEqual(self.tool.leaks(Path(tmp), masker), [])
+            (Path(tmp) / "b.csv").write_text("id,name\n1,真實姓名\n")
+            (Path(tmp) / "c.xml").write_text("<link>/taipei/real-person/</link>")
+            self.assertEqual(len(self.tool.leaks(Path(tmp), masker)), 2)
+
+    def test_output_inside_the_checkout_is_refused(self):
+        root = Path(__file__).resolve().parents[1]
+        with mock.patch.object(sys, "argv", ["make_fixture.py", str(root), str(root / "site" / "fixture")]), \
+                mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            self.tool.main()
+        self.assertFalse((root / "site" / "fixture").exists())
+
+
 class RosterGapTests(unittest.TestCase):
     def test_missing_races_are_named_per_county(self):
         from render import elections
@@ -136,7 +169,7 @@ class SmallSampleTests(unittest.TestCase):
         group = html.index("topic-rank-fewgroup")
         self.assertLess(html.index('data-candidate="big"'), group)
         self.assertGreater(html.index('<li class="topic-rank is-few" data-candidate="tiny"'), group)
-        self.assertIn("50%", html[group:])
+        self.assertIn("50.0%", html[group:group + 1500])
 
     def test_equal_printed_percentages_share_a_colour(self):
         from render import spectrum

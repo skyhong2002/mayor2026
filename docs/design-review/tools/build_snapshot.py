@@ -21,7 +21,7 @@ from pathlib import Path
 
 NOW = "2026-11-30T04:30:00+00:00"  # 27 min after the data-branch snapshot (2026-11-30 12:30 Asia/Taipei)
 EXAMPLE_NAMES = ("蔣萬安",)  # written into the API guide's sample query
-SKIP = {".git", "site", "published", "state", "logs", "__pycache__", "node_modules"}
+SKIP = {".git", "site", "published", "state", "logs", "__pycache__", "node_modules", "private"}
 
 # Imported by the child interpreter: replace datetime.datetime with a subclass
 # whose now()/utcnow() return the pinned instant, then run the script.

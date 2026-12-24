@@ -105,7 +105,7 @@
     function identity(c, count) {
       return '<a class="spectrum-identity" href="/' + esc(c.city) + "/" + esc(c.id) + '/">' + MO.avatarHTML(c, "sm") +
         '<span class="spectrum-who-text"><strong>' + esc(c.name) + '</strong><span class="spectrum-who-meta">' +
-        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則<span class="sr-only">（不含生活類）</span></span></span></a>';
+        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則' + (state.excluded[boot.fallback] ? '<span class="sr-only">（不含生活類）</span>' : "") + '</span>' + (count > 0 && count < 30 ? '<span class="spectrum-few">樣本少</span>' : "") + "</span></a>";
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }
@@ -127,7 +127,8 @@
           var props = entry.props;
           var keys = Object.keys(props);
           var rowMax = 0;
-          keys.forEach(function (t) { if (props[t] > rowMax) rowMax = props[t]; });
+          var few = entry.count > 0 && entry.count < 30;   // SMALL_SAMPLE in spectrum.py
+          if (!few) keys.forEach(function (t) { if (props[t] > rowMax) rowMax = props[t]; });
           var cells = topics.map(function (t) {
             if (!keys.length) return '<td class="spectrum-cell" data-step="0"><span aria-label="無資料">—</span></td>';
             var v = props[t] || 0;
@@ -136,7 +137,7 @@
             return '<td class="spectrum-cell' + (isMax ? " spectrum-cell-max" : "") + '" data-step="' + step(v) + '" title="' + esc(title) + '">' +
               (v > 0 ? pct(v) : "·") + "</td>";
           }).join("");
-          rows += '<tr data-candidate="' + esc(cid) + '"><th scope="row" class="spectrum-who">' + identity(c, entry.count) + "</th>" + cells + "</tr>";
+          rows += '<tr data-candidate="' + esc(cid) + '"' + (few ? ' class="is-few"' : "") + '><th scope="row" class="spectrum-who">' + identity(c, entry.count) + "</th>" + cells + "</tr>";
         });
       });
       return '<div class="spectrum-scroll" tabindex="0" role="region" aria-label="議題光譜熱圖（可橫向捲動）">' +

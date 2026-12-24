@@ -229,7 +229,11 @@
     var btn = el.nextElementSibling;
     if (!btn || !btn.classList.contains("feed-text-toggle")) return;
     if (el.classList.contains("is-expanded")) return;
-    btn.hidden = !(el.scrollHeight - el.clientHeight > 2);
+    // Measure with blank lines in place; only a text that is really cut off gets them collapsed.
+    el.classList.remove("is-clamped");
+    var cut = el.scrollHeight - el.clientHeight > 2;
+    el.classList.toggle("is-clamped", cut);
+    btn.hidden = !cut;
   }
 
   function bindPostBehaviors(rootEl) {
@@ -348,6 +352,7 @@
 
   var MO = window.MO = {
     highlight: highlight,
+    centerPressed: centerPressed,
     theme: theme,
     relTime: relTime,
     fmtTime: fmtTime,
@@ -387,9 +392,17 @@
     el.classList.toggle("x-more-right", on && el.scrollLeft < max - 2);
     el.classList.toggle("x-more-left", on && el.scrollLeft > 2);
   }
+  /* A pressed option outside the visible part of a scrolling row looks like no selection at all. */
+  function centerPressed(el) {
+    var on = qsa('[aria-pressed="true"], [aria-current="page"]', el).pop();
+    if (!on || el.scrollWidth - el.clientWidth < 3) return;
+    var a = on.getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) el.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }
   function bindScrollEdges() {
     var all = qsa(HSCROLL, doc);
     all.forEach(function (el) {
+      if (!el._xs) requestAnimationFrame(function () { centerPressed(el); });
       if (!el._xs) { el._xs = 1; el.addEventListener("scroll", function () { syncScrollEdges(el); }, { passive: true }); }
       syncScrollEdges(el);
     });

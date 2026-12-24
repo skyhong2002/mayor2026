@@ -299,12 +299,16 @@ def topic_slug(topic: str) -> str:
     return TOPIC_SLUGS.get(topic, "life")
 
 
-def plain_reason(reason: str | None) -> str:
-    """Reader wording for the source reasons kept in status.json (the API text stays as is)."""
-    return {
-        "尚無此官網的文章解析器": "本站目前無法自動讀取這個官網；列出的是先前收錄的文章",
-        "watchlist 設定為停用；歷史資料保留": "已停止監看，先前收錄的貼文仍保留",
-    }.get(reason or "", reason or "")
+def plain_reason(reason: str | None, collected: int = 0) -> str:
+    """Reader wording for the source reasons kept in status.json (the API text stays as is).
+    ``collected`` = posts published from this account; only then is anything "kept"."""
+    text = {
+        "尚無此官網的文章解析器": "本站目前無法自動讀取這個官網",
+        "watchlist 設定為停用；歷史資料保留": "已停止監看",
+    }.get(reason or "")
+    if text is None:
+        return reason or ""
+    return f"{text}；先前收錄的 {collected:,} 則仍保留" if collected else text
 
 
 def mayor_roster_path(city: str | None) -> str:

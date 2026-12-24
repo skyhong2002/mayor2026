@@ -35,10 +35,11 @@ PAGE_SIZE = 60
 # The share itself is computed exactly as before.
 SMALL_SAMPLE = 30   # collected posts overall
 SMALL_TOPIC = 5     # posts in this topic
+FEW_TAG = '<span class="spectrum-few">樣本少</span>'
 RANK_LEAD = 12   # rows before 顯示其餘; keeps the post river within reach on phones
 KEEP_POST_KEYS = ("id", "candidateId", "platform", "url", "postedAt", "text", "imageUrl",
                   "imageAspect", "topics", "postingIntent")
-FOOTNOTE = ("每格＝該議題佔該候選人議題發文的比例（每列各自正規化），色階見上方圖例；粗框＝該候選人聲量最高的議題；"
+FOOTNOTE = ("每格＝該議題佔該候選人議題發文的比例（每列各自正規化），色階見上方圖例；粗框＝該候選人聲量最高的議題；標「樣本少」者不到 30 則，以斜線表示、不標最高議題；"
             "「·」＝無相關貼文。點表頭議題名稱可看該議題的跨候選人比較。")
 
 
@@ -100,7 +101,7 @@ def _identity(c: Dict[str, Any], count: int, tag: str = "div") -> str:
     party = c.get("party") or "無黨籍"
     return (f'<a class="spectrum-identity" href="/{S.esc(c["city"])}/{S.esc(c["id"])}/">'
             f'{S.render_avatar(c, "sm")}<span class="spectrum-who-text"><strong>{S.esc(c["name"])}</strong>'
-            f'<span class="spectrum-who-meta"><span class="spectrum-who-party">{S.esc(party)} · </span>{count:,} 則<span class="sr-only">（不含生活類）</span></span></span></a>')
+            f'<span class="spectrum-who-meta"><span class="spectrum-who-party">{S.esc(party)} · </span>{count:,} 則<span class="sr-only">（不含生活類）</span></span>{FEW_TAG if 0 < count < SMALL_SAMPLE else ""}</span></a>')
 
 
 def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Dict[str, List[str]]) -> str:
@@ -120,7 +121,9 @@ def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Di
             c = data.by_id[cid]
             entry = result.get(cid) or {"props": {}, "count": 0}
             props = entry["props"]
-            row_max = max(props.values()) if props else 0
+            few = 0 < entry["count"] < SMALL_SAMPLE
+            few_attr = ' class="is-few"' if few else ""
+            row_max = max(props.values()) if props and not few else 0
             cells = []
             for t in topics:
                 v = props.get(t, 0.0)
@@ -132,7 +135,7 @@ def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Di
                 label = pct(v) if v > 0 else "·"
                 title = f'{c["name"]}｜{t} {pct(v)}' + ("（最高）" if "max" in cls else "")
                 cells.append(f'<td class="{cls}" data-step="{step}" title="{S.esc(title)}">{label}</td>')
-            rows.append(f'<tr data-candidate="{S.esc(cid)}"><th scope="row" class="spectrum-who">'
+            rows.append(f'<tr data-candidate="{S.esc(cid)}"{few_attr}><th scope="row" class="spectrum-who">'
                         f'{_identity(c, entry["count"])}</th>{"".join(cells)}</tr>')
     return ('<div class="spectrum-scroll" tabindex="0" role="region" aria-label="議題光譜熱圖（可橫向捲動）">'
             '<table class="spectrum-table"><caption class="sr-only">各候選人議題發文比例</caption>'
@@ -269,10 +272,10 @@ def render_index(data) -> None:
         view = ('<section class="spectrum-result" aria-label="議題光譜">'
                 + _legend()
                 + '<div class="spectrum-view">' + _table(data, result, topics, order) + _cards(data, result, order) + "</div>"
-                + f'<p class="spectrum-footnote"><span class="footnote-more">{S.esc(more)}</span>{S.esc(FOOTNOTE)}姓名旁的則數不含「生活」類，因此少於候選人頁的已收錄總數（<a href="/about/#counts">各頁則數的算法</a>）。</p>'
+                + f'<p class="spectrum-footnote" id="spectrum-method"><span class="footnote-more">{S.esc(more)}</span>{S.esc(FOOTNOTE)}姓名旁的則數預設不含「生活」類，因此少於候選人頁的已收錄總數（<a href="/about/#counts">各頁則數的算法</a>）。</p>'
                 + "</section>")
     body = (
-        S.page_head("議題光譜", S.esc(lede) + (f'<span class="lede-more">{S.esc(more)}</span>' if index else ""), eyebrow="縣市長候選人議題比較")
+        S.page_head("議題光譜", S.esc(lede) + (f'<span class="lede-more">{S.esc(more)}</span><span class="lede-short">百分比依 AI 分類分數加權、不含生活類，不是貼文數比例。<a href="#spectrum-method">完整算法</a></span>' if index else ""), eyebrow="縣市長候選人議題比較")
         + controls
         + view
         + f'<p class="snapshot">資料快照：{S.esc(S.fmt_time_tpe(data.generated_at.isoformat(), True))}（GMT+8）・'
@@ -372,7 +375,7 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
             + ("" if few else f'<div class="meter meter-lg" role="img" aria-label="{S.esc(aria)}" title="{S.esc(aria)}">'
                f'<span class="meter-fill" style="--v:{s_self / scale:.4f}"></span>'
                f'<span class="meter-fill" style="--v:{s_resp / scale:.4f}"></span></div>') +
-            f'<span class="meter-value"><strong>{pct(share)}</strong><span class="topic-rank-n">{n:,} 則'
+            f'<span class="meter-value"><strong>{share * 100:.1f}%</strong><span class="topic-rank-n">{n:,} 則'
             f'{"・回應 " + resp_pct if s_resp > 0 else ""}</span></span></div>'
             + (f'<div class="topic-rank-kws">{kw_html}</div>' if kw_html else "")
             + "</li>"
@@ -390,7 +393,7 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
            f'<ol class="topic-rank-list" start="{RANK_LEAD + 1}">{"".join(rank_html[RANK_LEAD:])}</ol></details>'
            if len(rank_html) > RANK_LEAD else "")
         + ("" if rank_html else '<p class="topic-note">目前沒有貼文數足夠比較的候選人。</p>')
-        + (f'<details class="topic-rank-fewgroup"><summary>貼文太少、比例僅供參考（{len(few_html)} 位）</summary>'
+        + (f'<details class="topic-rank-fewgroup"><summary>本議題或整體貼文太少、比例僅供參考（{len(few_html)} 位）</summary>'
            f'<ul class="topic-rank-list">{"".join(few_html)}</ul></details>' if few_html else "")
         + "</section>"
     )

@@ -73,7 +73,7 @@ def day_label(value: str) -> str:
 
 def evidence(claim: dict, source: dict) -> str:
     date = day_label(source["postedAt"])
-    kind = "官網原文" if source["kind"] == "policy" else source["platform"]
+    kind = "官網原文" if source["kind"] == "policy" else S.PLATFORM_LABELS.get(source["platform"], source["platform"])
     heading = f'<span>原頁小標：{S.esc(claim["sourceHeading"])}</span>' if claim["sourceHeading"] and re.sub(r"\s+", "", claim["sourceHeading"]) in re.sub(r"\s+", "", source["text"]) else ""
     return (f'<article class="claim-evidence" id="claim-{claim["id"]}" data-source-id="{S.esc(source["id"])}">'
             f'<div class="evidence-meta"><span class="chip-soft">{S.esc(claim["assertionType"])}</span><span>{S.esc(date)}</span><span>{S.esc(kind)}</span></div>'

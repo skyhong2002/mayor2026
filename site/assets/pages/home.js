@@ -153,6 +153,9 @@
       '<div class="col-filters" id="col-' + id + '-f" hidden></div>' +
       '<div class="col-body" tabindex="-1"></div>';
     el._sig = null;
+    // Built here, not server-rendered: adoptSSR would otherwise mark filtered content as unfiltered
+    // and clearing the conditions would leave the old results on screen.
+    el._adopted = true;
     return el;
   }
   function sigOf(f) { return JSON.stringify([f.c, f.p, f.t, f.n, f.q.trim().toLowerCase()]); }
@@ -369,10 +372,12 @@
     var cols = qsa(".feed-col", deckEl).filter(function (c) {
       return phoneMQ.matches ? c.classList.contains("is-active") : !c.classList.contains("is-phone-only");
     });
-    var f = state.transient && state.cols[0] ? state.cols[0].f : null;
-    // Never while a filter panel is open: hiding the deck would take the input away mid-typing.
+    // Only for conditions that came with the address. Once a reader edits a column's own filter,
+    // that column keeps its controls so the condition can be corrected in place.
+    var f = state.transient ? state.urlF : null;
     var on = !!f && isFiltered(f) && cols.length > 0 && !qs(".col-filters:not([hidden])", deckEl) && cols.every(function (c) {
-      return c._list && !c._list.length && !c.classList.contains("is-busy");
+      var s = specOf(c);
+      return s && sigOf(s.f) === sigOf(f) && c._list && !c._list.length && !c.classList.contains("is-busy");
     });
     deckEl.hidden = on;
     none.hidden = !on;
@@ -386,7 +391,7 @@
       : f.t.length ? '<a class="btn btn-sm" href="/spectrum/' + MO.TOPIC_SLUGS[f.t[0]] + '/">看「' + esc(f.t[0]) + "」的全部貼文</a>" : "";
     none.innerHTML = '<p class="empty-title">最近的貼文中沒有符合的結果</p><p class="empty-body">這裡只找' +
       (cols.length > 1 ? "每欄" : "") + "最新 " + (boot.bundle || 400) + " 則貼文，更早的可以用全站搜尋。</p>" +
-      '<div class="empty-actions">' + more + '<a class="btn btn-sm" href="/" data-act="home">清除篩選</a></div>';
+      '<div class="empty-actions">' + more + '<a class="btn btn-sm" href="' + esc(state.urlBase || "/") + '" data-act="home">清除篩選</a></div>';
   }
   function updateCount(el, s) {
     var out = qs(".feed-col-count", el);
@@ -504,6 +509,7 @@
       countySel.classList.toggle("is-active", !!countySel.value);
     }
     qsa("[data-mcol]", seg).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mcol") === pk ? "true" : "false"); });
+    MO.centerPressed(seg);
   }
   function syncStrip() {
     if (!strip) return;
@@ -535,6 +541,10 @@
   function applyURL() {
     var u = fromURL();
     qsa(".col-filters", deckEl).forEach(function (p) { p.hidden = true; });
+    var first = u && u.cols[0];
+    state.urlF = first ? cleanF(first.f) : null;
+    // Clearing the conditions keeps the candidate or county being viewed.
+    state.urlBase = u && u.candidate ? "/?candidate=" + encodeURIComponent(u.candidate) : u && u.city ? "/?city=" + encodeURIComponent(u.city) : "/";
     if (u) { state.cols = u.cols; state.transient = true; state.phoneK = u.phone || null; state.cityView = u.phone && u.city ? u.city : null; }
     else { state.cols = saved.cols; state.m = saved.m; state.transient = false; state.phoneK = null; state.cityView = null; }
     renderDeck();
@@ -642,7 +652,8 @@
   });
   if (countySel) countySel.addEventListener("change", function () { chooseCity(countySel.value || "all"); });
   if (none) none.addEventListener("click", function (ev) {
-    if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
+    var clear = ev.target.closest('[data-act="home"]');
+    if (clear) { ev.preventDefault(); go(clear.getAttribute("href")); }
   });
   if (banner) banner.addEventListener("click", function (ev) {
     if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }

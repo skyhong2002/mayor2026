@@ -284,3 +284,12 @@
   .src-c-status > .badge-status { grid-column: 2; grid-row: 1; justify-self: end; }
   .src-c-status > .src-reason { grid-column: 1 / -1; margin: 0; }
 }
+@media (max-width: 699px) {
+  .src-table tr { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; }
+  .src-table .src-c-plat { grid-column: 1 / span 3; }
+  .src-c-status > .badge-status { grid-column: 4 / -1; }
+  .src-table .src-c-role[data-label] { grid-column: 1 / -1; border-top: 0; padding-top: 0; }
+  .src-table .src-c-role[data-label]::before { display: inline; margin-right: 8px; }
+  .src-table td.num[data-label] { grid-column: span 2; }
+  .src-table td.num[data-label]:not(:has(time)) .muted { display: block; margin-left: 0; }
+}

@@ -223,3 +223,7 @@
 }
 .county-gap{margin-top:6px;font-size:.8125rem;font-weight:600;line-height:1.5;color:var(--color-warning-text)}
 .county-notice{margin:0 0 var(--space-6)}
+.el-hit{grid-template-columns:2.5rem minmax(0,1fr)}
+.el-hit-cat{grid-column:2;margin-top:-8px;font-size:.875rem;font-weight:600}
+@media(min-width:1080px){.el-hit-list{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--space-12)}}
+.districts+.el-note{margin-top:var(--space-6)}

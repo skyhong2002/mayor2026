@@ -480,7 +480,7 @@ def _source_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], post_c
             badge = S.render_badge(state, blabel)
         else:
             badge = S.render_badge("paused", "無狀態資料")
-        reason = S.plain_reason(st.get("reason"))
+        reason = S.plain_reason(st.get("reason"), post_counts.get(aid, 0))
         if reason:
             badge += f'<p class="src-reason">{S.esc(reason)}</p>'
         count = post_counts.get(aid, 0)

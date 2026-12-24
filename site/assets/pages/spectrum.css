@@ -222,3 +222,7 @@
   .spectrum-result { margin-top: var(--space-4); }
   .spectrum-legend-step { padding: 0 5px; font-size: 0.8125rem; }
 }
+.spectrum-few { align-self: flex-start; margin-top: 2px; padding: 0 6px; font-size: var(--text-xs); line-height: 1.5; border-radius: var(--radius-pill); background: var(--color-neutral-surface); color: var(--color-neutral-text); font-weight: 600; }
+.is-few .spectrum-cell:not([data-step="0"]) { background: repeating-linear-gradient(135deg, var(--seq-1) 0 4px, var(--seq-0) 4px 8px); color: var(--color-text-primary); }
+.lede-short { display: none; }
+@media (max-width: 699px) { .lede-short { display: block; margin-top: 4px; font-size: var(--text-small); } }

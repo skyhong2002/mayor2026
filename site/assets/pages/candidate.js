@@ -55,7 +55,15 @@
       });
     }
     seg.hidden = false;
-    show("posts");
+    function followHash() {
+      var target = /^#cand-/.test(location.hash) && document.getElementById(location.hash.slice(1));
+      if (!target) return false;
+      show(target.closest(".cand-grid") ? "stats" : "posts");
+      target.scrollIntoView();
+      return true;
+    }
+    if (!followHash()) show("posts");
+    window.addEventListener("hashchange", followHash);
     seg.addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-cand-view]");
       if (b) show(b.getAttribute("data-cand-view"));

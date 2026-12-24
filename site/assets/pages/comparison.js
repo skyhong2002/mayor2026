@@ -137,8 +137,13 @@
         });
         const detailList = q.querySelectorAll('.facet-evidence');
         detailList.forEach(list => {
-          if (query && Array.from(list.querySelectorAll('.facet-detail')).some(d => !d.hidden)) openForSearch(list);
-          else restoreSearchOpen(list);
+          const details = Array.from(list.querySelectorAll('.facet-detail'));
+          if (query && details.some(d => !d.hidden)) openForSearch(list);
+          else {
+            restoreSearchOpen(list);
+            // The row matched by topic, candidate or key point only: keep its evidence readable.
+            details.forEach(d => { d.hidden = false; });
+          }
         });
         q.previousElementSibling.hidden = q.hidden;
         if (!q.hidden) matches++;
@@ -185,7 +190,7 @@
   if (viewSeg) {
     let storedView = null;
     try { storedView = localStorage.getItem('moCompareView'); } catch { /* private mode */ }
-    setView(storedView === 'stack' ? 'stack' : 'side');
+    setView(storedView || (filters.filter(f => f.checked).length > 2 ? 'stack' : 'side'));
     viewSeg.hidden = false;
     viewButtons.forEach(b => b.addEventListener('click', () => {
       setView(b.dataset.compareView, true);
@@ -284,11 +289,11 @@
   let readingLayer = null;
   let previousBodyOverflow = '';
   const pageParts = () => Array.from(document.body.children).filter(node => node !== readingLayer && node.tagName !== 'SCRIPT' && !node.classList.contains('toast'));
-  const closeEvidence = (fromHistory = false) => {
+  const closeEvidence = (fromHistory = false, keepOpen = false) => {
     if (!activeEvidence) return;
     const detail = activeEvidence;
     activeEvidence = null;
-    detail.open = false;
+    detail.open = keepOpen;
     if (evidencePlaceholder?.parentNode) evidencePlaceholder.parentNode.insertBefore(detail, evidencePlaceholder.nextSibling);
     evidencePlaceholder?.remove();
     detail.classList.remove('mobile-reading-portal');
@@ -336,7 +341,9 @@
     history.pushState({ evidence: true }, '');
   };
   window.addEventListener('popstate', () => closeEvidence(true));
-  mobile.addEventListener('change', () => { if (!mobile.matches) closeEvidence(); });
+  mobile.addEventListener('change', () => { if (!mobile.matches) closeEvidence(false, true); });
+  // Reloading with the reader open leaves its history entry behind; drop it so Back works the first time.
+  if (history.state?.evidence) history.back();
   document.querySelectorAll('.facet-evidence').forEach(detail => {
     detail.addEventListener('click', event => {
       const summary = event.target.closest('summary');

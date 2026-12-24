@@ -74,7 +74,8 @@ def story_strip(data) -> str:
             if ref - stamp > BADGE_WINDOW:
                 break
             recent += 1
-        badge = (f'<span class="story-badge" aria-hidden="true">{recent}</span>' if recent else "")
+        # Worded, below the name: a bare number on a portrait reads as a ballot number on an election site.
+        fresh = f'<span class="story-new" aria-hidden="true">{recent} 則新</span>' if recent else ""
         src = S.asset_abs(c.get("avatarUrl"))
         img = (f'<img src="{S.esc(src)}" alt="" width="58" height="58" loading="lazy" decoding="async">' if src
                else f'<span class="avatar-initial" aria-hidden="true">{S.esc(c["name"][:1])}</span>')
@@ -82,7 +83,7 @@ def story_strip(data) -> str:
         items_by_city.setdefault(c.get("city"), []).append(
             f'<a class="story-item" href="/?candidate={S.esc(c["id"])}" data-candidate="{S.esc(c["id"])}" '
             f'data-party="{S.party_slug(c.get("party"))}" aria-label="{S.esc(label)}" title="{S.esc(label)}">'
-            f'<span class="story-ring">{img}{badge}</span><span class="story-name">{S.esc(c["name"])}</span></a>'
+            f'<span class="story-ring">{img}</span><span class="story-name">{S.esc(c["name"])}</span>{fresh}</a>'
         )
     # Grouped by city (fixed geographic order); inside a city, newest poster first.
     groups = "".join(
@@ -90,8 +91,7 @@ def story_strip(data) -> str:
         f'<a class="story-city chip-city" data-city="{city}" href="/?city={city}">{S.esc(S.city_label(city))}</a>'
         f'<div class="story-items">{"".join(items)}</div></div>'
         for city, items in items_by_city.items() if items)
-    legend = ('<p class="story-legend"><span class="story-legend-badge" aria-hidden="true">3</span>'
-              '頭像右下的數字＝近 48 小時發文數</p>')
+    legend = '<p class="story-legend">「則新」＝近 48 小時發文數</p>'
     return (f'<nav class="story-strip" aria-label="候選人（依城市分組，數字為近 48 小時貼文數）">{groups}{legend}</nav>')
 
 
