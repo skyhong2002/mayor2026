@@ -423,6 +423,21 @@ def render_hub(races: list[dict], out: Path):
         map_regions[href.rstrip('/').split('/')[-1]] = {
             'x': float(x) + tx, 'y': float(y) + ty, 'label': label.strip(), 'aria': aria,
         }
+    # Labels go above every region; inside its own region a neighbour painted later would cover it.
+    labels = []
+
+    def lift_label(match: re.Match) -> str:
+        block = match.group(0)
+        text = re.search(r'<text class="taiwan-map-label.*?</text>', block, re.S)
+        if not text:
+            return block
+        shift = f' transform="translate({match.group(2)})"' if match.group(2) else ''
+        county = S.esc(match.group(1).rstrip('/').split('/')[-1])
+        labels.append(f'<g{shift}>' + text.group(0).replace('<text ', f'<text data-county="{county}" ', 1) + '</g>')
+        return block.replace(text.group(0), '')
+    map_markup = re.sub(r'<a class="taiwan-map-region" href="([^"]+)"(?: transform="translate\(([^)]+)\)")?.*?</a>',
+                        lift_label, map_markup, flags=re.S)
+    map_markup = map_markup.replace('</svg>', '<g aria-hidden="true">' + ''.join(labels) + '</g></svg>')
     # Put half the races on each side of the map. Splitting by the map anchor's
     # x position and sorting each side north-to-south keeps leader lines nearly
     # monotonic, so they do not form the web of crossings the old grid created.

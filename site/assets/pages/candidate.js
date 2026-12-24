@@ -117,11 +117,12 @@
     function list() { return filtered() ? all.filter(match) : all; }
     function listTotal(l) { return filtered() ? l.length : total; }
 
+    var failed = false;
     function updateUI(l) {
       var n = listTotal(l);
       var visible = Math.min(shown, n);
       if (countEl) {
-        countEl.textContent = filtered()
+        countEl.textContent = failed && filtered() ? "尚未套用篩選" : filtered()
           ? "符合 " + n.toLocaleString("zh-TW") + " 則・顯示 " + visible.toLocaleString("zh-TW") + " 則"
           : "顯示最新 " + visible.toLocaleString("zh-TW") + " / " + total.toLocaleString("zh-TW") + " 則";
       }
@@ -130,7 +131,7 @@
         more.disabled = busy;
         more.textContent = "載入更多";
       }
-      if (emptyEl) emptyEl.hidden = !(filtered() && n === 0);
+      if (emptyEl) emptyEl.hidden = failed || !(filtered() && n === 0);
       if (clearTop) clearTop.hidden = !filtered();
     }
 
@@ -182,8 +183,10 @@
       if (more) { more.disabled = true; more.setAttribute("aria-busy", "true"); }
       var slow = setTimeout(function () { showStatus("loading"); }, 250);
       return Promise.all([byIdReady, task()]).then(function () {
+        failed = false;
         showStatus(null);
       }, function () {
+        failed = true;
         showStatus("error");
       }).then(function () {
         clearTimeout(slow);

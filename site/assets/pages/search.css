@@ -86,3 +86,10 @@
   display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
   border-radius: var(--radius-pill); border: 1.5px solid var(--color-border-strong); font-weight: 700; font-variant-numeric: tabular-nums;
 }
+
+/* 手機：22 縣市改為單列橫向捲動，搜尋結果不被篩選推出首屏 */
+@media (max-width: 699px) {
+  .search-filters .filter-row { flex-wrap: nowrap; }
+  .search-filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 0; margin: -6px 0; }
+  .search-filters .chips::-webkit-scrollbar { display: none; }
+}

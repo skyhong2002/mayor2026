@@ -31,6 +31,7 @@ SEQ_LEGEND = ["0", "<3%", "3–6%", "6–10%", "10–15%", "15–22%", "≥22%"]
 RANGES = [("全部", 0), ("近 30 天", 30), ("近 14 天", 14), ("近 7 天", 7)]
 SSR_POSTS = 30
 PAGE_SIZE = 60
+SMALL_SAMPLE = 30  # candidates with fewer collected posts get a 樣本少 note; ranking is unchanged
 RANK_LEAD = 12   # rows before 顯示其餘; keeps the post river within reach on phones
 KEEP_POST_KEYS = ("id", "candidateId", "platform", "url", "postedAt", "text", "imageUrl",
                   "imageAspect", "topics", "postingIntent")
@@ -95,7 +96,7 @@ def _identity(c: Dict[str, Any], count: int, tag: str = "div") -> str:
     party = c.get("party") or "無黨籍"
     return (f'<a class="spectrum-identity" href="/{S.esc(c["city"])}/{S.esc(c["id"])}/">'
             f'{S.render_avatar(c, "sm")}<span class="spectrum-who-text"><strong>{S.esc(c["name"])}</strong>'
-            f'<span class="spectrum-who-meta">{S.esc(party)}<span class="spectrum-who-n"> · {count:,} 則</span></span></span></a>')
+            f'<span class="spectrum-who-meta"><span class="spectrum-who-party">{S.esc(party)} · </span>{count:,} 則</span></span></a>')
 
 
 def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Dict[str, List[str]]) -> str:
@@ -350,6 +351,8 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
         kws = kw_by_c.get(c["id"]) or []
         kw_html = "".join(f'<span class="chip-soft topic-kw">{S.esc(k)}<span class="chip-count">{int(v)}</span></span>'
                           for k, v in kws[:8])
+        few = ('<span class="topic-rank-few" title="這位候選人全部只收錄 ' + f'{int(c.get("postCount") or 0):,}' + ' 則貼文，比例容易大幅波動">樣本少</span>'
+               if n and int(c.get("postCount") or 0) < SMALL_SAMPLE else "")
         resp_pct = pct(s_resp / share) if share > 0 else "0%"
         aria = f"{c['name']} {pct(share)}，主動 {pct(s_self)}、回應 {pct(s_resp)}"
         rank_html.append(
@@ -357,7 +360,7 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
             f'<div class="meter-row topic-rank-row">'
             f'<a class="topic-rank-who" href="/{S.esc(c["city"])}/{S.esc(c["id"])}/">{S.render_avatar(c, "xs")}'
             f'<span class="topic-rank-name">{S.esc(c["name"])}</span>'
-            f'<span class="topic-rank-city chip-city" data-city="{S.esc(c["city"])}">{S.esc(S.city_label(c["city"]))}</span></a>'
+            f'<span class="topic-rank-city chip-city" data-city="{S.esc(c["city"])}">{S.esc(S.city_label(c["city"]))}</span>{few}</a>'
             f'<div class="meter meter-lg" role="img" aria-label="{S.esc(aria)}" title="{S.esc(aria)}">'
             f'<span class="meter-fill" style="--v:{s_self / scale:.4f}"></span>'
             f'<span class="meter-fill" style="--v:{s_resp / scale:.4f}"></span></div>'
@@ -370,7 +373,8 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
     ranking = (
         '<section class="section topic-ranking"><div class="section-head"><h2>跨候選人比較</h2></div>'
         f'<p class="topic-note">比例＝本議題的 AI 分類分數佔{denom_note}的比例（與光譜預設設定一致）；'
-        '條長以本頁最高者為滿格，深色為主動發文、淺色為回應他方觀點。每列下方為該候選人本議題最常出現的關鍵字。</p>'
+        '條長以本頁最高者為滿格，深色為主動發文、淺色為回應他方觀點。每列下方為該候選人本議題最常出現的關鍵字。'
+        f'標示「樣本少」者全部收錄貼文不到 {SMALL_SAMPLE} 則，比例僅供參考。</p>'
         '<div class="legend topic-legend"><span><span class="legend-swatch" style="background:var(--seq-5)"></span>主動發文</span>'
         '<span><span class="legend-swatch" style="background:var(--seq-3)"></span>回應他方觀點</span></div>'
         f'<ol class="topic-rank-list">{"".join(rank_html[:RANK_LEAD])}</ol>'

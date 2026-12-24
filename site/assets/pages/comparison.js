@@ -146,6 +146,7 @@
     });
     document.getElementById('result-count').textContent = `${count} 個比較項目`;
     document.getElementById('comparison-no-results').hidden = count !== 0;
+    app.classList.toggle('is-empty', count === 0);
     if (clearSearch) clearSearch.hidden = !input.value.trim();
     if (writeURL) {
       const url = new URL(location.href);

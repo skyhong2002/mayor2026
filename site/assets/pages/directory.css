@@ -187,9 +187,10 @@
   .dir-filters .filter-row { flex-wrap: nowrap; align-items: flex-start; }
   .dir-filters .filter-label { min-width: 2.5rem; flex: none; }
   /* 手機：篩選 chip 換行全部露出，不靠橫向捲動藏選項 */
-  .dir-filters .chips { flex-wrap: wrap; row-gap: 10px; }
   .dir-filters .chips::-webkit-scrollbar { display: none; }
   .dir-filters .chip { flex: none; }
 }
 .sub-cand-name, .sub-cand-text .xs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub-cand-text { min-width: 5rem; }
+/* 手機為卡片排列，不需要捲動容器；否則會切掉頭像外環 */
+@media (max-width: 699px) { .page-directory .table-wrap { overflow: visible; -webkit-mask-image: none; mask-image: none; } }

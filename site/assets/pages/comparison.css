@@ -262,11 +262,12 @@
   .taiwan-map-label{font-size:8px;stroke-width:1.8px}
   .taiwan-map-label.is-small{font-size:7px}
   /* 相鄰的小縣市把標籤移到海面，避免互相蓋住 */
-  .taiwan-map-region[href="/compare/taipei/"] .taiwan-map-label{transform:translate(-31px,-15px)}
-  .taiwan-map-region[href="/compare/taoyuan/"] .taiwan-map-label{transform:translate(-5px,1px)}
-  .taiwan-map-region[href="/compare/keelung/"] .taiwan-map-label{transform:translate(17px,-7px)}
-  .taiwan-map-region[href="/compare/hsinchu-city/"] .taiwan-map-label{transform:translate(-14px,-1px)}
-  .taiwan-map-region[href="/compare/chiayi-city/"] .taiwan-map-label{transform:translate(-45px,2px)}
+  .taiwan-map-label[data-county="taipei"]{transform:translate(-15px,-7px)}
+  .taiwan-map-label[data-county="new-taipei"]{transform:translate(3px,4px)}
+  .taiwan-map-label[data-county="taoyuan"]{transform:translate(-5px,1px)}
+  .taiwan-map-label[data-county="keelung"]{transform:translate(17px,-7px)}
+  .taiwan-map-label[data-county="hsinchu-city"]{transform:translate(-14px,-1px)}
+  .taiwan-map-label[data-county="chiayi-city"]{transform:translate(-24px,-2px)}
 
   .comparison-detail .table-status{flex-wrap:wrap;gap:8px 14px}
   .view-seg:not([hidden]){display:inline-flex;margin-left:auto}
@@ -297,4 +298,12 @@
   .comparison-detail .city-switch-label{margin-right:auto}
   .comparison-detail .all-races-link{white-space:nowrap}
   .comparison-detail .coverage-line .text-button{display:inline;min-height:0}
+}
+.is-empty :is(.table-hint,.view-seg,.mobile-sticky-head){display:none!important}
+@media(min-width:1800px){.comparison-map-stage{max-width:1240px}.map-city-callout{min-height:56px}.map-city-name{font-size:17px}}
+@media(min-width:700px){
+  .taiwan-map-label[data-county="taipei"]{transform:translate(-7px,-3px)}
+  .taiwan-map-label[data-county="new-taipei"]{transform:translate(1px,5px)}
+  .taiwan-map-label[data-county="keelung"]{transform:translate(7px,-4px)}
+  .taiwan-map-label[data-county="chiayi-city"]{transform:translate(-12px,-2px)}
 }

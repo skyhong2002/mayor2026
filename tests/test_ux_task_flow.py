@@ -77,6 +77,13 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertEqual(comparison.listed_ids(candidates, comparison.Counter()), {"a", "b"})
         self.assertEqual(comparison.listed_ids(candidates, comparison.Counter({"b": 1})), {"b"})
 
+    def test_map_labels_are_painted_above_every_region(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            comparison.render_hub([], Path(tmp))
+            html = (Path(tmp) / "compare/index.html").read_text()
+        self.assertEqual(html.count('<text data-county="'), 22)
+        self.assertGreater(html.index('<text data-county="'), html.rindex('class="taiwan-map-region"'))
+
     def test_only_tracked_candidates_link_to_a_post_page(self):
         html, _ = self.render(fixture(), tracked={"c1"})
         self.assertIn("/taipei/c1/", html)

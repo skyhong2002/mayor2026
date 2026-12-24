@@ -131,7 +131,9 @@ def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
         cols.append(column(f"city:{city}", S.city_label(city, False), body, city, total=len(posts)))
     # Phone default (全部): hidden ≥700px until the deck script decides otherwise.
     all_posts = data.all_posts()
-    all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL])
+    all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL]) or S.render_empty(
+        "目前尚無收錄貼文", "資料可能正在重建。候選人發文並完成分類後會出現在這裡。",
+        '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     cols.insert(0, column("all", "全部城市", all_body, extra_cls="is-active is-phone-only", total=len(all_posts)))
     add = (
         '<div class="deck-add" hidden>'

@@ -31,10 +31,10 @@ ROLE_LABELS = {
     "campaign": "競選", "personal": "個人", "incumbent": "現任職務",
     "party": "政黨", "affiliated": "關聯",
 }
-VERIFICATION_LABELS = {"first_party": "第一方", "cross_ref": "交叉比對", "unverified": "未驗證"}
+VERIFICATION_LABELS = {"first_party": "官方直連", "cross_ref": "交叉查證", "unverified": "未驗證"}
 VERIFICATION_HINTS = {
     "first_party": "由候選人官網或官方頁面直接連結確認",
-    "cross_ref": "由多個公開來源交叉比對確認",
+    "cross_ref": "由多個公開來源交叉查證確認",
     "unverified": "尚未取得足夠佐證，僅供參考",
 }
 # status.json sources[].status → (badge state, label)

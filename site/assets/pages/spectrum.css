@@ -125,7 +125,7 @@
   .spectrum-table { --who-w: 7.5rem; font-size: 0.82rem; }
   .spectrum-table .spectrum-cell { min-width: 2.75rem; }
   .spectrum-who-text strong { font-size: 0.86rem; }
-  .spectrum-who-n { display: none; }
+  .spectrum-who-party { display: none; }  /* 頭像外環已標示政黨；窄欄留給樣本數 */
   .spectrum-controls { padding: var(--space-3); }
   .spectrum-controls .filter-row { flex-direction: column; gap: var(--space-1); }
   .spectrum-controls .filter-label { height: auto; }
@@ -197,6 +197,7 @@
 .topic-picker .select { flex: none; }
 @media (max-width: 699px) {
   .spectrum-city-row { scroll-margin-top: calc(var(--layout-topbar) + var(--space-2)); }
-  .spectrum-controls .chips[data-control="topics"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding: 6px 0; margin: -6px 0; }
+  .spectrum-controls .chips[data-control="topics"] { flex-wrap: nowrap; flex: none; overflow-x: auto; scrollbar-width: none; width: 100%; padding: 6px 0; margin: -6px 0; }
   .spectrum-controls .select, .topic-picker .select { width: 100%; }
 }
+.topic-rank-few { flex: none; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-warning-surface); color: var(--color-warning-text); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }

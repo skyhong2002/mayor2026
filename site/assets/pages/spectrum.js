@@ -104,7 +104,7 @@
     function identity(c, count) {
       return '<a class="spectrum-identity" href="/' + esc(c.city) + "/" + esc(c.id) + '/">' + MO.avatarHTML(c, "sm") +
         '<span class="spectrum-who-text"><strong>' + esc(c.name) + '</strong><span class="spectrum-who-meta">' +
-        esc(c.party || "無黨籍") + '<span class="spectrum-who-n"> · ' + fmtN(count) + " 則</span></span></span></a>";
+        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + " 則</span></span></a>";
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }

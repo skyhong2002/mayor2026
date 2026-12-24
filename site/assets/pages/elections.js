@@ -40,7 +40,7 @@
     });
     announce(terms.length ? '找到 ' + visible.toLocaleString() + ' 位候選人' : '');
     out.hidden = visible !== 0;
-    out.innerHTML = visible ? '' : '<div class="el-empty"><strong>查無符合的已收錄候選人</strong><p>試試姓名中的一個字、政黨或村里名稱。</p><button type="button" class="btn" data-reset>清除搜尋</button></div>';
+    out.innerHTML = visible ? '' : '<div class="empty"><p class="empty-title">查無符合的已收錄候選人</p><p class="empty-body">試試姓名中的一個字、政黨或村里名稱。</p><button type="button" class="btn btn-sm" data-reset>清除搜尋</button></div>';
   }
   function render(terms) {
     var d = index.data, si = slugs.indexOf(county ? county.value : scope), ci = cats.indexOf(category ? category.value : catScope);
@@ -51,7 +51,7 @@
     out.innerHTML = hits.length ? '<div class="el-hit-list">' + hits.slice(0, limit).map(function (row) {
       var r = row.r, where = d.counties[r[3]] + (r[4] || '') + (r[5] && r[5] !== r[4] && r[5] !== d.counties[r[3]] ? r[5] : '');
       return '<a class="el-hit" href="' + MO.esc(r[6]) + '"><span class="ballot-no" aria-label="號次 ' + r[1] + '">' + r[1] + '</span><span class="el-hit-body"><span class="el-hit-name">' + MO.esc(r[0]) + '<span class="el-hit-party">' + MO.esc(r[7]) + '</span></span><span class="el-hit-where">' + MO.esc(where) + '</span></span><span class="el-hit-cat">' + MO.esc(d.categories[r[2]]) + '<span aria-hidden="true"> →</span></span></a>';
-    }).join('') + '</div>' + (hits.length > limit ? '<button type="button" class="btn el-more" data-more>再顯示 40 位</button>' : '') : '<div class="el-empty"><strong>查無符合的已收錄候選人</strong><p>試試更短的姓名，或調整縣市與職位；部分號次公告仍在整理。</p><button type="button" class="btn" data-reset>清除搜尋與篩選</button></div>';
+    }).join('') + '</div>' + (hits.length > limit ? '<button type="button" class="btn el-more" data-more>再顯示 40 位</button>' : '') : '<div class="empty"><p class="empty-title">查無符合的已收錄候選人</p><p class="empty-body">試試更短的姓名，或調整縣市與職位；部分號次公告仍在整理。</p><button type="button" class="btn btn-sm" data-reset>清除搜尋與篩選</button></div>';
     out.hidden = false;
     if (focusResult >= 0) {
       var link = out.querySelectorAll('.el-hit')[focusResult]; focusResult = -1;
@@ -65,12 +65,17 @@
     if (local) { localFilter(terms); return; }
     if (browse) browse.hidden = !!active();
     if (!active()) { out.hidden = true; out.innerHTML = ''; announce(''); form.removeAttribute('aria-busy'); return; }
-    announce('正在載入候選人名單…'); form.setAttribute('aria-busy', 'true');
+    announce('正在載入候選人名單…');
+    if (!index) {
+      var row = '<div class="skeleton-post" aria-hidden="true"><span></span><div class="skeleton-lines"><span></span><span></span><span></span></div></div>';
+      out.innerHTML = row + row + row; out.hidden = false;
+    }
+    form.setAttribute('aria-busy', 'true');
     load().then(function () { if (token === generation) render(terms); }).catch(function () {
       if (token !== generation) return;
-      announce('搜尋資料暫時無法載入');
+      announce('');
       out.hidden = false;
-      out.innerHTML = '<div class="el-empty"><p>請重試，或清除搜尋後依縣市瀏覽。</p><button type="button" class="btn" data-retry>重新載入</button> <button type="button" class="btn" data-reset>回到瀏覽</button></div>';
+      out.innerHTML = '<div class="empty" data-tone="error" role="alert"><p class="empty-title">無法讀取候選人名單</p><p class="empty-body">網路可能中斷，或資料正在更新。可以重試，或回到依縣市瀏覽。</p><div class="empty-actions"><button type="button" class="btn btn-sm" data-retry>重試</button><button type="button" class="btn btn-sm" data-reset>依縣市瀏覽</button></div></div>';
     }).finally(function () { if (token === generation) form.removeAttribute('aria-busy'); });
   }
   function reset() { input.value = ''; if (county) county.value = ''; if (category) category.value = ''; limit = 40; run(); input.focus(); }

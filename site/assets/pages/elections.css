@@ -113,8 +113,6 @@
 .el-hit-where { display:block; line-height:1.7; }
 .el-hit-cat { color:var(--color-text-secondary); }
 .el-more { display:block; margin:20px auto 0; min-height:44px; }
-.el-empty { padding:32px 20px; text-align:center; border:1px dashed var(--color-border-strong); border-radius:14px; }
-.el-empty p { color:var(--color-text-secondary); font-size:14px; margin:8px 0 20px; }
 .el-section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 18px; }
 .el-section-heading h2,.el-section-title { font-size:20px; letter-spacing:-.02em; margin:0; }
 .el-section-heading>span { font-size:13px; color:var(--color-text-muted); }
@@ -208,3 +206,10 @@
  .el-finder{margin-bottom:20px}.el-compare-inline{margin-top:-10px;margin-bottom:4px}
  .page-elections .page-head h1{font-size:25px}.page-elections .page-head{margin-bottom:12px}
 }
+
+/* 2026-12：與其他頁同寬同起點；寬螢幕縣市六欄，名單維持可讀寬度 */
+.page-elections .page{max-width:var(--layout-content);padding-top:var(--space-6)}
+.el-finder,.page-elections .el-compare,.districts:not(.districts-grid),.el-statistics,.el-note{max-width:64rem}
+@media(min-width:1400px){.el-county-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:699px){.page-elections .page{padding-top:var(--space-4)}}
+.el-results>.empty{margin-top:var(--space-4)}
