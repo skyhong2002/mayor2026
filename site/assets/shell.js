@@ -233,7 +233,8 @@
     el.classList.remove("is-clamped");
     var cut = el.scrollHeight - el.clientHeight > 2;
     el.classList.toggle("is-clamped", cut);
-    btn.hidden = !cut;
+    // Collapsing the blank lines may already show everything; then there is nothing to expand.
+    btn.hidden = !cut || !(el.scrollHeight - el.clientHeight > 2);
   }
 
   function bindPostBehaviors(rootEl) {

@@ -227,3 +227,9 @@
 .el-hit-cat{grid-column:2;margin-top:-8px;font-size:.875rem;font-weight:600}
 @media(min-width:1080px){.el-hit-list{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--space-12)}}
 .districts+.el-note{margin-top:var(--space-6)}
+@media(min-width:1080px){
+  .el-hit-list{display:block}
+  .el-hit{grid-template-columns:2.5rem minmax(12rem,1fr) minmax(12rem,1.2fr) 9rem;min-height:56px;padding:8px 4px}
+  .el-hit-body{display:contents}
+  .el-hit-cat{grid-column:4;margin:0}
+}

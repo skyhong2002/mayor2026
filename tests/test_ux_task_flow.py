@@ -108,6 +108,38 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertFalse(any("hsl(" in svg for svg in avatars))
 
 
+class StatusSummaryTests(unittest.TestCase):
+    def summary(self, components, rows=()):
+        from render import status
+        return status._issue_summary({"components": components, "watchSources": {"platformRows": list(rows)}})
+
+    def test_failed_schedule_is_never_called_normal(self):
+        text = self.summary([{"id": "pipeline", "name": "主排程與輸出", "status": "degraded"}],
+                            [{"platform": "facebook", "currentErrors": 1, "status": "degraded"}])
+        self.assertNotIn("正常更新", text)
+        self.assertIn("Facebook 1 個帳號抓取失敗", text)
+
+    def test_service_and_overdue_problems_are_kept(self):
+        text = self.summary([{"id": "rsshub", "name": "RSSHub 服務", "status": "degraded"}],
+                            [{"platform": "threads", "currentErrors": 0, "status": "degraded"}])
+        self.assertIn("資料有正常更新", text)
+        self.assertIn("RSSHub 服務", text)
+        self.assertIn("Threads 有帳號逾期或暫停", text)
+        self.assertEqual(self.summary([{"id": "pipeline", "name": "x", "status": "ok"}]), "")
+
+
+class BallotNumberTests(unittest.TestCase):
+    def test_number_comes_from_the_announced_roster_only(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(S, "SITE_ROOT", Path(tmp)):
+            self.assertIsNone(S.mayor_ballot("taipei", "a"))
+            S.write_text("api/elections/2026/index.json", json.dumps({"counties": [
+                {"id": "taipei", "count": 2, "categories": {"municipal-mayor": 2}}]}))
+            S.write_text("api/elections/2026/taipei.json", json.dumps({"categories": [{"id": "municipal-mayor", "groups": [{"districts": [
+                {"candidates": [{"number": 3, "trackedFeed": "/taipei/a/", "url": "/elections/taipei/municipal-mayor/#all-3"}, {"number": 4}]}]}]}]}))
+            self.assertEqual(S.mayor_ballot("taipei", "a"), (3, "/elections/taipei/municipal-mayor/#all-3"))
+            self.assertIsNone(S.mayor_ballot("taipei", "someone-else"))
+
+
 class SourceReasonTests(unittest.TestCase):
     def test_kept_posts_are_only_mentioned_when_there_are_some(self):
         reason = "尚無此官網的文章解析器"
@@ -123,13 +155,27 @@ class FixturePrivacyTests(unittest.TestCase):
         self.tool = make_fixture
 
     def test_leftover_real_names_and_ids_are_found(self):
-        masker = mock.Mock(names={"真實姓名": "林甲一"}, cids={"real-person": "sample-taipei-1"})
+        masker = mock.Mock(names={"真實姓名": "林甲一", "甲乙": "林甲二"}, parties={"真實政黨": "示例甲黨"}, cids={"real-person": "sample-taipei-1"})
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "a.json").write_text('{"name": "林甲一", "id": "sample-taipei-1"}')
             self.assertEqual(self.tool.leaks(Path(tmp), masker), [])
             (Path(tmp) / "b.csv").write_text("id,name\n1,真實姓名\n")
             (Path(tmp) / "c.xml").write_text("<link>/taipei/real-person/</link>")
-            self.assertEqual(len(self.tool.leaks(Path(tmp), masker)), 2)
+            (Path(tmp) / "d.json").write_text(json.dumps({"text": "候選人真實姓名表示"}))  # escaped, inside a sentence
+            (Path(tmp) / "e.csv").write_text("name\n甲乙\n")
+            (Path(tmp) / "f.json").write_text('["真實政黨"]')
+            (Path(tmp) / "g.json").write_text('["天干有甲乙丙丁"]')  # a two-character name inside a word is no hit
+            self.assertEqual([line[0] for line in self.tool.leaks(Path(tmp), masker)], ["b", "c", "d", "e", "f"])
+
+    def test_nobody_keeps_their_ballot_number(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.csv"
+            path.write_text("id,county,category,districtKey,village,number,name,incumbent\n"
+                            + "".join(f"r{i},taipei,mayor,all,,{i},n{i},\n" for i in range(1, 6)))
+            self.tool.shuffle_numbers(path)
+            rows = [line.split(",") for line in path.read_text().split()[1:]]
+        self.assertEqual([r[5] for r in rows], ["1", "2", "3", "4", "5"])
+        self.assertTrue(all(r[6] != "n" + r[5] for r in rows))
 
     def test_output_inside_the_checkout_is_refused(self):
         root = Path(__file__).resolve().parents[1]
@@ -157,7 +203,7 @@ class SmallSampleTests(unittest.TestCase):
         from render import spectrum
         cands = [{"id": "big", "name": "甲", "city": "taipei", "party": "", "postCount": 200},
                  {"id": "tiny", "name": "乙", "city": "yilan", "party": "", "postCount": 3}]
-        posts = [{"id": f"b{i}", "candidateId": "big", "topics": ["住宅"], "text": "甲", "postedAt": "2026-11-01T00:00:00Z"} for i in range(6)]
+        posts = [{"id": f"b{i}", "candidateId": "big", "topics": ["住宅"], "text": "甲", "postedAt": "2026-11-01T00:00:00Z"} for i in range(12)]
         posts.append({"id": "t", "candidateId": "tiny", "topics": ["住宅"], "text": "乙", "postedAt": "2026-11-01T00:00:00Z"})
         stats = {"big": {"all": 100.0, "noLife": 100.0, "topics": {"住宅": {"self_initiated": 10.0, "responsive": 0.0}}},
                  "tiny": {"all": 2.0, "noLife": 2.0, "topics": {"住宅": {"self_initiated": 1.0, "responsive": 0.0}}}}

@@ -319,3 +319,9 @@ main .county-link,main .county-link:hover{text-decoration:none}
   .comparison-detail .table-hint{display:none}
   .view-seg>button{padding:0 11px}
 }
+@media(max-width:699px){
+  .is-stacked .comparison-table td[data-name]::before{content:attr(data-name) "　" attr(data-meta)}
+  /* 目前位置只在標題捲出畫面後才出現，不占原本的版面 */
+  .comparison-detail .is-stacked .mobile-sticky-head{margin-bottom:-36px;visibility:hidden}
+  .comparison-detail .is-stacked .mobile-sticky-head.is-stuck{visibility:visible}
+}

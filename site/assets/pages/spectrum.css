@@ -226,3 +226,12 @@
 .is-few .spectrum-cell:not([data-step="0"]) { background: repeating-linear-gradient(135deg, var(--seq-1) 0 4px, var(--seq-0) 4px 8px); color: var(--color-text-primary); }
 .lede-short { display: none; }
 @media (max-width: 699px) { .lede-short { display: block; margin-top: 4px; font-size: var(--text-small); } }
+.spectrum-top { display: none; }
+@media (max-width: 699px) {
+  .spectrum-table { --who-w: 8.5rem; }
+  .spectrum-who .avatar { --size: 28px; }
+  .spectrum-who .spectrum-identity { gap: 8px; }
+  .spectrum-top { display: block; font-size: var(--text-xs); line-height: 1.35; color: var(--color-text-primary); }
+}
+.spectrum-table-empty td { padding: 8px 12px; border-bottom: 1px solid var(--color-border-subtle); }
+@media (max-width: 699px) { .spectrum-table { --who-w: 9.25rem; } .spectrum-top { white-space: nowrap; } }

@@ -172,6 +172,9 @@ def _profile_head(c: dict[str, Any], accounts: list[dict[str, Any]], post_counts
         S.render_chip(_party_label(c), party=c.get("party") or "", soft=True),
         S.render_chip(S.city_label(city, False), href=f"/?city={city}", city=city, soft=True),
     ]
+    ballot = None if compact else S.mayor_ballot(city, cid)
+    if ballot:
+        chips.insert(0, f'<a class="cand-ballot" href="{S.esc(ballot[1])}" title="選委會公告號次"><span class="cand-ballot-no">{ballot[0]}</span>號</a>')
     acct_chips = []
     if not compact:
         for a in accounts:
@@ -221,14 +224,14 @@ def _stat_tiles(posts: list[dict[str, Any]], latest_iso: Any, now: dt.datetime) 
               f'{S.esc(S.rel_time_tpe(latest_iso, now))}</time>・GMT+8</span>'
               if S.parse_ts(latest_iso) else '<span class="stat-value">—</span><span class="stat-hint">尚無資料</span>')
     tiles = [
-        (f"{total:,}", "已收錄貼文", "僅含 AI 已分類的公開貼文"),
-        (f"{recent:,}", "近 7 天", f"前 7 天 {prev:,} 則"),
-        (_pct(self_n, classified), "主動發文比", f"{self_n:,} 則"),
-        (_pct(resp_n, classified), "回應他方觀點比", f"{resp_n:,} 則"),
+        (f"{total:,}", "已收錄貼文", "僅含 AI 已分類的公開貼文", '<a href="/about/#counts">各頁則數為何不同</a>'),
+        (f"{recent:,}", "近 7 天", f"前 7 天 {prev:,} 則", ""),
+        (_pct(self_n, classified), "主動發文比", f"{self_n:,} 則", ""),
+        (_pct(resp_n, classified), "回應他方觀點比", f"{resp_n:,} 則", ""),
     ]
     html = "".join(
         f'<div class="stat-tile"><span class="stat-value">{v}</span><span class="stat-label">{l}</span>'
-        f'<span class="stat-hint">{S.esc(h)}</span></div>' for v, l, h in tiles
+        f'<span class="stat-hint">{S.esc(h)}{"。" + extra if extra else ""}</span></div>' for v, l, h, extra in tiles
     )
     html += f'<div class="stat-tile"><span class="stat-label">最新發文</span>{latest}</div>'
     return f'<section class="cand-stats" aria-label="概覽">{html}</section>'
@@ -406,7 +409,7 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
         + f'<div class="cand-grid">{_activity_card(posts, now)}{_topics_card(data, cid)}</div>'
         + timeline + "</div>"
         + f'<p class="snapshot">資料快照：{S.esc(S.fmt_time_tpe(now.isoformat(), True))}（GMT+8）・'
-          '本站為非官方觀測站，所有貼文皆連回原文。</p>'
+          '本站為非官方觀測站，所有貼文皆連回原文。<a href="/about/#counts">各頁則數為何不同</a></p>'
     )
 
     party = _party_label(c)

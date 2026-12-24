@@ -173,6 +173,35 @@ def _section(sid: str, title: str, inner: str, note: str = "") -> str:
 # headline + overview
 # ---------------------------------------------------------------------------
 
+PLATFORM_COMPONENTS = {"instagram-threads", "facebook-apify", "youtube", "official-site", "source-health"}
+
+
+def _issue_summary(status: Dict[str, Any]) -> str:
+    """One plain sentence naming everything that is not healthy, worst first. status.json keeps the
+    engineering summary. "Updating normally" is only claimed while the main schedule is healthy."""
+    bad = {str(c.get("id")): str(c.get("name") or "") for c in status.get("components") or []
+           if c.get("status") in ("down", "degraded", "blocked")}
+    platforms = []
+    for row in (status.get("watchSources") or {}).get("platformRows") or []:
+        label = S.PLATFORM_LABELS.get(str(row.get("platform")), str(row.get("platform")))
+        errors = int(row.get("currentErrors") or 0)
+        if errors:
+            platforms.append(f"{label} {errors} 個帳號抓取失敗")
+        elif row.get("status") in ("down", "degraded", "blocked"):
+            platforms.append(f"{label} 有帳號逾期或暫停")
+    # Platform components repeat the rows above; keep them only when no row explains the problem.
+    services = [name for cid, name in bad.items() if cid != "pipeline" and (cid not in PLATFORM_COMPONENTS or not platforms)]
+    # Facebook's budget state is not visible per account.
+    facebook = next((c for c in status.get("components") or [] if c.get("id") == "facebook-apify" and c.get("status") == "blocked"), None)
+    if facebook and platforms:
+        services.append("Facebook 抓取額度已用完")
+    if not bad and not platforms:
+        return ""
+    lead = "主排程或資料輸出異常，內容可能不是最新" if "pipeline" in bad else "資料有正常更新"
+    issues = services + platforms
+    return lead + ("；需要留意：" + "、".join(issues) if issues else "") + "。"
+
+
 def _headline(status: Dict[str, Any]) -> str:
     """One hero card: verdict, snapshot time, the empty-data conclusion when it applies,
     and the static-snapshot caveat folded into the same card."""
@@ -183,11 +212,8 @@ def _headline(status: Dict[str, Any]) -> str:
     empty = total in (0, "0")
     summary = ("目前沒有收錄任何貼文，公開頁面會是空的。" if empty else (overall.get("summary") or "尚無資料"))
     # Reader wording only; status.json keeps the engineering summary.
-    failing = [f'{S.PLATFORM_LABELS.get(str(r.get("platform")), r.get("platform"))} {int(r.get("currentErrors"))} 個'
-               for r in (status.get("watchSources") or {}).get("platformRows") or [] if r.get("currentErrors")]
-    if failing and not empty and state == "degraded":
-        summary = f'資料有正常更新；目前抓取失敗的帳號：{"、".join(failing)}。'
-    summary = summary.replace("核心 pipeline 有產出；需要注意：", "資料有正常更新；以下項目需要留意：")
+    if state != "ok" and not empty:
+        summary = _issue_summary(status) or summary
     empty_html = ("<p class=\"status-hero-empty\">下方元件燈號只代表各服務本身有回應，不代表已經有資料；"
                   "通常是資料正在重建，或排程尚未完成第一次收錄。下一次主排程後再回來看看。</p>" if empty else "")
     return (

@@ -34,12 +34,12 @@ PAGE_SIZE = 60
 # Shares built on very few posts swing wildly, so they are listed apart from the main ranking.
 # The share itself is computed exactly as before.
 SMALL_SAMPLE = 30   # collected posts overall
-SMALL_TOPIC = 5     # posts in this topic
+SMALL_TOPIC = 10    # posts in this topic
 FEW_TAG = '<span class="spectrum-few">樣本少</span>'
 RANK_LEAD = 12   # rows before 顯示其餘; keeps the post river within reach on phones
 KEEP_POST_KEYS = ("id", "candidateId", "platform", "url", "postedAt", "text", "imageUrl",
                   "imageAspect", "topics", "postingIntent")
-FOOTNOTE = ("每格＝該議題佔該候選人議題發文的比例（每列各自正規化），色階見上方圖例；粗框＝該候選人聲量最高的議題；標「樣本少」者不到 30 則，以斜線表示、不標最高議題；"
+FOOTNOTE = ("每格＝該議題佔該候選人議題發文的比例（每列各自正規化），色階見上方圖例；粗框＝該候選人聲量最高的議題；標「樣本少」者在目前條件下不到 30 則，以斜線表示、不標最高議題；"
             "「·」＝無相關貼文。點表頭議題名稱可看該議題的跨候選人比較。")
 
 
@@ -97,11 +97,19 @@ def pct(value: float) -> str:
 # /spectrum/
 # ---------------------------------------------------------------------------
 
-def _identity(c: Dict[str, Any], count: int, tag: str = "div") -> str:
+def _top_note(props: Dict[str, float], count: int) -> str:
+    """Phones show only a few columns, so the strongest topic is also written under the name."""
+    if not props or count < SMALL_SAMPLE:
+        return ""
+    topic, value = max(props.items(), key=lambda kv: kv[1])
+    return f'<span class="spectrum-top">最高 {S.esc(topic)} {pct(value)}</span>'
+
+
+def _identity(c: Dict[str, Any], count: int, tag: str = "div", note: str = "") -> str:
     party = c.get("party") or "無黨籍"
     return (f'<a class="spectrum-identity" href="/{S.esc(c["city"])}/{S.esc(c["id"])}/">'
             f'{S.render_avatar(c, "sm")}<span class="spectrum-who-text"><strong>{S.esc(c["name"])}</strong>'
-            f'<span class="spectrum-who-meta"><span class="spectrum-who-party">{S.esc(party)} · </span>{count:,} 則<span class="sr-only">（不含生活類）</span></span>{FEW_TAG if 0 < count < SMALL_SAMPLE else ""}</span></a>')
+            f'<span class="spectrum-who-meta"><span class="spectrum-who-party">{S.esc(party)} · </span>{count:,} 則<span class="sr-only">（不含生活類）</span></span>{FEW_TAG if 0 < count < SMALL_SAMPLE else ""}{note}</span></a>')
 
 
 def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Dict[str, List[str]]) -> str:
@@ -136,7 +144,7 @@ def _table(data, result: Dict[str, Dict[str, Any]], topics: List[str], order: Di
                 title = f'{c["name"]}｜{t} {pct(v)}' + ("（最高）" if "max" in cls else "")
                 cells.append(f'<td class="{cls}" data-step="{step}" title="{S.esc(title)}">{label}</td>')
             rows.append(f'<tr data-candidate="{S.esc(cid)}"{few_attr}><th scope="row" class="spectrum-who">'
-                        f'{_identity(c, entry["count"])}</th>{"".join(cells)}</tr>')
+                        f'{_identity(c, entry["count"], note=_top_note(props, entry["count"]))}</th>{"".join(cells)}</tr>')
     return ('<div class="spectrum-scroll" tabindex="0" role="region" aria-label="議題光譜熱圖（可橫向捲動）">'
             '<table class="spectrum-table"><caption class="sr-only">各候選人議題發文比例</caption>'
             f'<thead><tr><th scope="col" class="spectrum-who-head">候選人</th>{head}</tr></thead>'
@@ -275,7 +283,7 @@ def render_index(data) -> None:
                 + f'<p class="spectrum-footnote" id="spectrum-method"><span class="footnote-more">{S.esc(more)}</span>{S.esc(FOOTNOTE)}姓名旁的則數預設不含「生活」類，因此少於候選人頁的已收錄總數（<a href="/about/#counts">各頁則數的算法</a>）。</p>'
                 + "</section>")
     body = (
-        S.page_head("議題光譜", S.esc(lede) + (f'<span class="lede-more">{S.esc(more)}</span><span class="lede-short">百分比依 AI 分類分數加權、不含生活類，不是貼文數比例。<a href="#spectrum-method">完整算法</a></span>' if index else ""), eyebrow="縣市長候選人議題比較")
+        S.page_head("議題光譜", S.esc(lede) + (f'<span class="lede-more">{S.esc(more)}</span><span class="lede-short">百分比依 AI 分類分數加權、預設不含生活類，不是貼文數比例。<a href="#spectrum-method">完整算法</a></span>' if index else ""), eyebrow="縣市長候選人議題比較")
         + controls
         + view
         + f'<p class="snapshot">資料快照：{S.esc(S.fmt_time_tpe(data.generated_at.isoformat(), True))}（GMT+8）・'
@@ -385,7 +393,7 @@ def render_topic(data, topic: str, stats: Dict[str, Dict[str, Any]], posts_all: 
         '<section class="section topic-ranking"><div class="section-head"><h2>跨候選人比較</h2></div>'
         f'<p class="topic-note">比例＝本議題的 AI 分類分數佔{denom_note}的比例（與光譜預設設定一致）；'
         '條長以主要排行最高者為滿格。每列下方為該候選人本議題最常出現的關鍵字。'
-        f'本議題不到 {SMALL_TOPIC} 則或全部收錄不到 {SMALL_SAMPLE} 則的候選人另列一組，避免少數貼文造成誤導。</p>'
+        f'本議題不到 {SMALL_TOPIC} 則或全部收錄（含生活類）不到 {SMALL_SAMPLE} 則的候選人另列一組，避免少數貼文造成誤導。</p>'
         '<div class="legend topic-legend"><span><span class="legend-swatch" style="background:var(--seq-5)"></span>主動發文</span>'
         '<span><span class="legend-swatch" style="background:var(--seq-3)"></span>回應他方觀點</span></div>'
         f'<ol class="topic-rank-list">{"".join(rank_html[:RANK_LEAD])}</ol>'

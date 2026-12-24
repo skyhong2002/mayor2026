@@ -293,3 +293,10 @@
   .src-table td.num[data-label] { grid-column: span 2; }
   .src-table td.num[data-label]:not(:has(time)) .muted { display: block; margin-left: 0; }
 }
+.cand-ballot { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-primary); font-size: 0.9rem; font-weight: 700; }
+.cand-ballot-no { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-pill); font-variant-numeric: tabular-nums; }
+@media (max-width: 1079px) {
+  .cand-filters { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .cand-filters-head [data-clear] { grid-column: 3; grid-row: 1; padding: 0 6px; min-height: 44px; }
+}
+#cand-topics-h, #cand-act-h, #cand-feed-h { scroll-margin-top: calc(var(--layout-topbar) + var(--space-4)); }

@@ -87,13 +87,20 @@
       section.querySelectorAll('.mobile-question-heading').forEach(heading => {
         if (heading.hidden) return;
         const link = heading.querySelector('a');
-        if (link) markers.push({ node: heading, text: `${section.dataset.topicName || ''} · ${link.textContent.trim()}` });
+        if (!link) return;
+        const label = `${section.dataset.topicName || ''} · ${link.textContent.trim()}`;
+        markers.push({ node: heading, text: label });
+        // One person at a time: also say whose words are on screen.
+        if (app.classList.contains('is-stacked')) heading.nextElementSibling.querySelectorAll('td[data-name]').forEach(cell => {
+          if (!cell.hidden) markers.push({ node: cell, text: `${cell.dataset.name}｜${link.textContent.trim()}` });
+        });
       });
     });
     let current = markers[0];
     markers.forEach(marker => {
       if (marker.node.getBoundingClientRect().top <= cutoff) current = marker;
     });
+    stickyHead.classList.toggle('is-stuck', head.top <= 0);
     if (current?.text) stickyContext.textContent = `正在閱讀：${current.text}`;
   }
 

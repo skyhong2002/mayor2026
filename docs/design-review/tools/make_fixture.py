@@ -119,6 +119,28 @@ def rewrite_csv(path: Path, change) -> list[dict]:
     return rows
 
 
+def shuffle_numbers(path: Path) -> None:
+    """District + ballot number identify a person through the public roster, so the numbers
+    (with record ID and incumbent mark) are dealt out again inside every district."""
+    with path.open(encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    groups: dict[tuple, list[dict]] = {}
+    for row in rows:
+        groups.setdefault((row["county"], row["category"], row["districtKey"], row["village"]), []).append(row)
+    for key, members in groups.items():
+        slots = [{k: m[k] for k in ("id", "number", "incumbent")} for m in members]
+        # A rotation, not a shuffle: nobody may end up with their own number again.
+        turn = seeded("ballot", *key).randrange(1, len(slots)) if len(slots) > 1 else 0
+        slots = slots[turn:] + slots[:turn]
+        for member, slot in zip(members, slots):
+            member.update(slot)
+        members.sort(key=lambda m: int(m["number"]))
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(m for members in groups.values() for m in members)
+
+
 def pictures(root: Path) -> tuple[list[dict], list[str]]:
     from PIL import Image, ImageDraw
     tones = ["#8A86A0", "#7F8794", "#9A8C86", "#86927F", "#8F8398", "#7C8C90"]
@@ -225,7 +247,9 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
     def ballot(r):
         return {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"]),
                 "birthYear": str(1955 + seeded(r["name"]).randrange(40)) if r.get("birthYear") else ""}
-    rewrite_csv(stage / "data/elections/2026/candidates.csv", ballot)
+    ballots = stage / "data/elections/2026/candidates.csv"
+    rewrite_csv(ballots, ballot)
+    shuffle_numbers(ballots)
     rewrite_csv(stage / "data/elections/2026/registered.csv",
                 lambda r: {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"])})
     report_path = stage / "data/elections/2026/reconciliation.json"
@@ -327,17 +351,65 @@ def export(stage: Path, out: Path) -> None:
         shutil.copytree(stage / rel, out / rel)
 
 
+def values(path: Path) -> set[str]:
+    """Every distinct text value of a JSON, CSV or other text file, with JSON escapes resolved."""
+    raw = path.read_bytes()
+    text = (gzip.decompress(raw) if path.suffix == ".gz" else raw).decode("utf-8-sig")
+    kind = path.with_suffix("").suffix if path.suffix == ".gz" else path.suffix
+    found: set[str] = set()
+
+    def walk(node) -> None:
+        if isinstance(node, str):
+            found.add(node)
+        elif isinstance(node, dict):
+            found.update(node)
+            for item in node.values():
+                walk(item)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    if kind == ".json":
+        walk(json.loads(text))
+    elif kind == ".jsonl":
+        for line in filter(None, text.split("\n")):
+            walk(json.loads(line))
+    elif kind == ".csv":
+        for row in csv.reader(text.splitlines()):
+            found.update(row)
+    else:
+        found.update(re.split(r"[<>\n]", text))
+    return found
+
+
 def leaks(root: Path, masker: Masker) -> list[str]:
-    """Real names, candidate IDs or party names left in any exported text file."""
-    real = {n for n in masker.names if len(n) >= 3} - set(masker.names.values())
+    """Files that still hold a real name, candidate ID or party. Names of three or more characters
+    are found anywhere in a text; shorter names and parties only as a whole value, because they
+    are also ordinary words."""
+    fake = set(masker.names.values())
+    names = {n for n in masker.names if n.strip()} - fake
+    whole = names | (set(masker.parties) - NO_PARTY)
+    anywhere: dict[int, set[str]] = {}
+    for name in names:
+        if len(name) >= 3:
+            anywhere.setdefault(len(name), set()).add(name)
     ids = re.compile("|".join(sorted(map(re.escape, masker.cids), key=len, reverse=True)))
     found = []
-    for path in root.rglob("*"):
-        if not path.is_file() or path.suffix not in {".json", ".csv", ".xml", ".gz"}:
+    checked: set[str] = set()   # most text repeats across files
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix not in {".json", ".jsonl", ".csv", ".xml", ".gz", ".txt", ".md", ".html"}:
             continue
-        raw = path.read_bytes()
-        text = (gzip.decompress(raw) if path.suffix == ".gz" else raw).decode("utf-8")
-        hits = (set(re.findall(r"[\u3400-\u9fff·．]{3,}", text)) & real) | set(ids.findall(text))
+        hits = set()
+        for value in values(path):
+            if value.strip() in whole:
+                hits.add(value.strip())
+            if value in checked:
+                continue
+            before = len(hits)
+            hits.update(ids.findall(value))
+            for size, group in anywhere.items():
+                hits.update(w for w in (value[i:i + size] for i in range(len(value) - size + 1)) if w in group)
+            if len(hits) == before:
+                checked.add(value)
         if hits:
             found.append(f"{path.relative_to(root)}: {len(hits)}")
     return found
@@ -353,14 +425,15 @@ def main() -> int:
     if src == out or src in out.parents:
         parser.error("OUT must be outside the checkout: it holds real data while it is being built")
     stage = out / "stage"
-    shutil.rmtree(stage, ignore_errors=True)
-    stage.mkdir(parents=True)
-    for item in src.iterdir():
-        if item.name not in SKIP and item.name != ".env":
-            (shutil.copytree if item.is_dir() else shutil.copy2)(item, stage / item.name)
-    shutil.copytree(src / "site/assets", stage / "site/assets", ignore=shutil.ignore_patterns("feed-images", "source-avatars"))
-    sys.path.insert(0, str(stage / "scripts"))
+    kept = False
     try:
+        shutil.rmtree(stage, ignore_errors=True)
+        stage.mkdir(parents=True)
+        for item in src.iterdir():
+            if item.name not in SKIP and item.name != ".env":
+                (shutil.copytree if item.is_dir() else shutil.copy2)(item, stage / item.name)
+        shutil.copytree(src / "site/assets", stage / "site/assets", ignore=shutil.ignore_patterns("feed-images", "source-avatars"))
+        sys.path.insert(0, str(stage / "scripts"))
         masker = mask_stage(stage, src, args.ref)
         build_api(stage)
         export(stage, out / "full")
@@ -368,13 +441,14 @@ def main() -> int:
             (stage / "data/feeds" / name).write_text("")
         build_api(stage)
         export(stage, out / "empty")
+        found = leaks(out / "full", masker) + leaks(out / "empty", masker)
+        if found:
+            raise SystemExit("real names or IDs left in the export, nothing kept:\n" + "\n".join(found[:20]))
+        kept = True
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
-    found = leaks(out / "full", masker) + leaks(out / "empty", masker)
-    if found:
-        for name in ("full", "empty"):
-            shutil.rmtree(out / name)
-        raise SystemExit("real names or IDs left in the export, nothing kept:\n" + "\n".join(found[:20]))
+        # Whatever went wrong (full disk, Ctrl-C, a leak), no real or unchecked data stays behind.
+        for folder in [stage] + ([] if kept else [out / "full", out / "empty"]):
+            shutil.rmtree(folder, ignore_errors=True)
     # Names to look for when checking that nothing leaked; never commit this file.
     (out / "real-names.json").write_text(json.dumps({"ids": masker.cids, "names": masker.names, "parties": masker.parties}, ensure_ascii=False))
     print(out)

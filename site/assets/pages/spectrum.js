@@ -102,10 +102,14 @@
       });
     }
 
-    function identity(c, count) {
+    function topNote(props, count) {   // _top_note() in spectrum.py
+      var best = Object.keys(props).sort(function (a, b) { return props[b] - props[a]; })[0];
+      return best && count >= 30 ? '<span class="spectrum-top">最高 ' + esc(best) + " " + pct(props[best]) + "</span>" : "";
+    }
+    function identity(c, count, note) {
       return '<a class="spectrum-identity" href="/' + esc(c.city) + "/" + esc(c.id) + '/">' + MO.avatarHTML(c, "sm") +
         '<span class="spectrum-who-text"><strong>' + esc(c.name) + '</strong><span class="spectrum-who-meta">' +
-        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則' + (state.excluded[boot.fallback] ? '<span class="sr-only">（不含生活類）</span>' : "") + '</span>' + (count > 0 && count < 30 ? '<span class="spectrum-few">樣本少</span>' : "") + "</span></a>";
+        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則' + (state.excluded[boot.fallback] ? '<span class="sr-only">（不含生活類）</span>' : "") + '</span>' + (count > 0 && count < 30 ? '<span class="spectrum-few">樣本少</span>' : "") + (note || "") + "</span></a>";
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }
@@ -137,7 +141,7 @@
             return '<td class="spectrum-cell' + (isMax ? " spectrum-cell-max" : "") + '" data-step="' + step(v) + '" title="' + esc(title) + '">' +
               (v > 0 ? pct(v) : "·") + "</td>";
           }).join("");
-          rows += '<tr data-candidate="' + esc(cid) + '"' + (few ? ' class="is-few"' : "") + '><th scope="row" class="spectrum-who">' + identity(c, entry.count) + "</th>" + cells + "</tr>";
+          rows += '<tr data-candidate="' + esc(cid) + '"' + (few ? ' class="is-few"' : "") + '><th scope="row" class="spectrum-who">' + identity(c, entry.count, topNote(props, entry.count)) + "</th>" + cells + "</tr>";
         });
       });
       return '<div class="spectrum-scroll" tabindex="0" role="region" aria-label="議題光譜熱圖（可橫向捲動）">' +

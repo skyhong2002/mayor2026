@@ -115,6 +115,11 @@ def listed_ids(candidates: list[dict], source_counts: Counter) -> set[str]:
     return {c["id"] for c in candidates if source_counts[c["id"]]} or {c["id"] for c in candidates}
 
 
+def ballot_meta(candidate: dict) -> str:
+    number = f'{candidate["number"]} 號' if candidate.get("number") is not None else "號次待公告"
+    return f'{number}・{candidate.get("party") or "無黨籍"}'
+
+
 def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter) -> str:
     listed = listed_ids(candidates, source_counts)
     by_candidate = {r["candidateId"]: r for r in q["rows"]}
@@ -140,7 +145,7 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
             body = '<span class="empty-position">—</span><span class="sr-only">本題無收錄主張</span>'
             cls = "no-position"
         hidden = '' if cid in listed else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
     comparable = "true" if len(by_candidate) > 1 else "false"
     claim_candidates = ','.join(by_candidate)
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{q["id"]}">{S.esc(q["title"])}</a></th></tr>'
@@ -182,7 +187,7 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
         else:
             body, cls = '<span class="empty-position">—</span><span class="sr-only">本項無收錄主張</span>', 'no-position'
         hidden = '' if cid in listed else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
     ids = ','.join(highlights)
     comparable = 'true' if len(highlights) > 1 else 'false'
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{facet["id"]}">{S.esc(facet["title"])}</a></th></tr>'
@@ -239,7 +244,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
         tid, title = topic['id'], topic['name']
         items = compact_topics[tid]['facets'] if compact is not None else topic['questions']
         topic_options.append(f'<label><input type="checkbox" data-topic-filter="{tid}"><span>{S.esc(title)}</span><small>{len(items)}</small></label>')
-        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}" data-name="{S.esc(c["name"])}"' + ('' if c['id'] in listed else ' hidden') + '>—</td>' for c in candidates) + '</tr>' if not items else ''
+        empty = '<tr class="empty-topic"><th scope="row">目前無收錄主張</th>' + ''.join(f'<td data-candidate="{c["id"]}" data-name="{S.esc(c["name"])}" data-meta="{S.esc(ballot_meta(c))}"' + ('' if c['id'] in listed else ' hidden') + '>—</td>' for c in candidates) + '</tr>' if not items else ''
         qmap = {q['id']: q for q in topic['questions']}
         rendered = ''.join(render_facet(item, qmap, candidates, claims, sources, source_counts, title) if compact is not None
                            else render_question(item, candidates, claims, sources, source_counts) for item in items)

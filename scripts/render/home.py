@@ -189,10 +189,10 @@ def render(data) -> None:
         # Below 1700px one short line: 快照 11/11 06:02・非官方・AI 分類 關於.
         f'<p class="snapshot"><span class="snap-label">資料</span>快照 <time datetime="{S.esc(data.generated_at.isoformat())}">'
         f'<span class="snap-year">{S.esc(snap.split("/", 1)[0])}/</span>{S.esc(snap.split("/", 1)[-1])}'
-        '<span class="snap-tz">（GMT+8）</span></time>'
+        '<span class="snap-tz">（GMT+8）</span><span class="snap-tz-short"> GMT+8</span></time>'
         '<span class="snap-long">・非官方觀測站，貼文皆連回原文；議題與動機為 AI 分類，僅供參考。</span>'
-        '<span class="snap-short">・非官方・AI 分類</span>'
-        '<a href="/about/"><span class="snap-label">關於</span>本站</a></p>'
+        '<span class="snap-short">・非官方・AI 分類僅供參考</span>'
+        '<a href="/about/">關於本站</a></p>'
         '</div><nav class="home-tasks" aria-label="常用入口">'
         f'<a class="btn btn-sm" href="/elections/">{S.icon("ballot")}<span>查候選人號次</span></a>'
         f'<a class="btn btn-sm" href="/compare/">{S.icon("match")}<span>比較政見</span></a></nav></header>'

@@ -322,6 +322,22 @@ def mayor_roster_path(city: str | None) -> str:
         return ""
     return f"/elections/{city}/{category}/"
 
+
+def mayor_ballot(city: str | None, candidate_id: str) -> tuple[int, str] | None:
+    """(ballot number, roster link) of a tracked mayoral candidate, once it has been announced."""
+    if not mayor_roster_path(city):
+        return None
+    county = read_json(SITE_ROOT / "api" / "elections" / "2026" / f"{city}.json", {}) or {}
+    for category in county.get("categories") or []:
+        if category.get("id") not in ("municipal-mayor", "county-mayor"):
+            continue
+        for group in category.get("groups") or []:
+            for district in group.get("districts") or []:
+                for row in district.get("candidates") or []:
+                    if row.get("trackedFeed") == f"/{city}/{candidate_id}/" and row.get("number") is not None:
+                        return int(row["number"]), str(row.get("url") or mayor_roster_path(city))
+    return None
+
 # ---------------------------------------------------------------------------
 # Time
 # ---------------------------------------------------------------------------
