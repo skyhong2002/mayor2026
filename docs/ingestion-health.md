@@ -1,12 +1,14 @@
 # 抓取排程與來源健康
 
+> 本文記錄封存前的機制。排程已停止，請依[唯讀檢查](../deploy/github-pages.md)確認封存狀態，無須啟動抓取或重建映像。
+
 本機制參考 [Chumei](https://github.com/skyhong2002/chumei) 的
 `scripts/source_status.py` 和 `scripts/ig_schedule.py`（參考版本 `2d1777d`）：
 逐來源保存最近結果、失敗次數與下次到期時間，讓抓取與狀態頁共用同一份事實。
 
 ## 排程
 
-主排程仍為臺灣時間每天 00、06、12、18 時。
+封存前的主排程為臺灣時間每天 00、06、12、18 時。
 
 - Instagram：依最近貼文間隔和沉寂時間選擇 12、24、48、72、168 小時頻率；每輪預設最多 12 個，較早到期者優先。`MAYOR_INSTAGRAM_BATCH_SIZE` 可調整上限，仍遵守原有節流、退避與預算。沒有日期的空回應先在 24 小時後再確認。來源不因久未發文自動停用。
 - Instagram 401／429：該輪停止其餘 IG 請求，共用冷卻 24 小時；連續受限延長至 48、72 小時。到期自動重試，成功清除冷卻。Threads、X、Podcast 可繼續執行。
@@ -18,7 +20,7 @@ Instagram 目前由 `instagram_public_fetcher.py` 使用免登入公開查詢，
 失敗來源可改用本專案 Apify 後備與月預算，詳細設定見 README。Threads、X 維持 RSSHub。
 Facebook 與 Instagram 共用本專案 Apify 預算，但不使用其他專案的多人額度池。
 
-### 正式機的抓取映像
+### 舊版抓取映像
 
 在 sky-server 更新或還原 `mayor2026-pipeline.service` 時，一併安裝 Dockerfile 與 systemd 補充設定：
 
@@ -63,7 +65,8 @@ systemctl cat mayor2026-pipeline.service
 
 API 來源資料包含 watchlist 中既有停用列，但不自動重啟。停用列保留既有查證紀錄，不能據此假定該帳號現在仍無效。賴瑞隆 OEN 募款頁以 `NO_FEED_REASON` 明確列為僅連結，不再計入文章抓取覆蓋。
 
-主排程逾期門檻為 8 小時（6 小時週期加 2 小時寬限）。公開頁是靜態快照；外部監控須讀取 `generatedAt`，不能只依快照內的 `overall` 判斷目前健康。
+封存前，主排程逾期門檻為 8 小時（6 小時週期加 2 小時寬限）。封存後不再適用。
+公開頁是靜態快照，`overall` 只反映 `generatedAt` 當時的狀態。
 
 ### 擷取的 pipeline 執行紀錄
 
@@ -83,7 +86,6 @@ API 來源資料包含 watchlist 中既有停用列，但不自動重啟。停�
 
 ```sh
 python3 -m unittest discover -s tests -v
-python3 scripts/run_pipeline.py --publish-pages
 ```
 
-不要為了讓狀態轉綠而刪除錯誤或直接改成功時間。先讓來源實際抓取成功，再由正常建站／發布流程更新公開狀態。
+公開站請依[封存狀態與驗證](../deploy/github-pages.md)進行唯讀檢查。保留原有錯誤與成功時間，不執行抓取或發布。

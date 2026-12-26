@@ -1,15 +1,17 @@
 # 2026 地方選舉官方來源觀測站
 
-`mayor2026.observe.tw` 是一個獨立、以公開資料為主的 2026 地方選舉觀測站：
+[2026 地方選舉官方來源觀測站](https://mayor2026.observe.tw/) 是獨立的公開資料專案。
+本站於 **2026 年 11 月 30 日 12:03（臺灣時間）封存**，由 Cloudflare Pages 提供靜態檔案。
+抓取、分類與定期發布均已停止。查核方式見[封存狀態與驗證](deploy/github-pages.md)。
 
 - **候選人名單與號次**：11/28 九合一地方選舉全部九類候選人（直轄市長到村里長），只用中選會與各選委會公告，
   逐筆附官方來源並與官方總數對帳（[資料說明](docs/elections-2026.md)）。
-- **六都市長官方發文**：定期從六都（臺北、新北、桃園、臺中、臺南、高雄）市長候選人公開的
+- **縣市長官方發文**：封存前從直轄市長與縣市長候選人公開的
   Facebook、Instagram、Threads、YouTube、官網等來源抓取貼文，正規化、分類議題比例。
 
 兩者都輸出成靜態網站、JSON API 與 RSS。
 
-## 目前輸出
+## 封存內容
 
 - 網站首頁：<https://mayor2026.observe.tw/>（六都候選人總覽 + 最新公開發文河道）
 - `/compare/taipei/`：臺北市長候選人的全議題政見比較表，含頭貼、手機雙欄、全部政策小標與逐項原文；公開資料在 `/api/comparison.json`。
@@ -19,12 +21,10 @@
 - `/<city>/<candidate>/`：單一候選人跨平台合併時間軸、議題比例與發文動機
 - `/source/`：公開來源列表；`/source/<candidate>/`：單一候選人帳號清單（含性質、驗證等級與抓取狀態）
 - `/spectrum/`：議題光譜總覽；`/spectrum/<topic>/`：單一議題各候選人比較
-- `/status/`：資料管線狀態（維持原有版型，修正目前錯誤、冷卻與預算狀態；逐來源紀錄由 JSON API 提供；[機制說明](docs/ingestion-health.md)）
-- `/policy-match/`：匿名選擇市政優先議題，對照候選人自主政策倡議貼文
+- `/status/`：封存前最後一次抓取的[來源與管線狀態](docs/ingestion-health.md)
+- `/policy-match/`：舊連結導向 `/compare/taipei/`，議題選擇已整合至政見比較
 - `/api/*.json`：公開 JSON API（candidates / sources / latest / spectrum / status / posts/<id>）。
-  所有列表端點可加 `?limit=N`（指定數量）、`offset`、`fields` 與篩選參數，例如
-  `/api/latest.json?limit=10`、`/api/elections/2026/candidates.json?county=taipei&limit=20`；
-  端點與用法見 <https://mayor2026.observe.tw/api/> 與 [docs/api.md](docs/api.md)
+  封存站忽略查詢參數，請下載後自行篩選與分頁。見[封存 API 使用說明](docs/api.md)。
 - `/feeds/`：RSS 訂閱入口；每位候選人一條 `<id>.xml` 與對應 `<id>.json`（近 50 筆更新；
   完整貼文檔在 `/api/posts/<id>.json`）
 
@@ -47,21 +47,21 @@
 ├── site/
 │   ├── assets/                       # tokens.css、styles.css、shell.js、icons.js、pages/*.{css,js}，留在 main
 │   ├── api/、data/、feeds/、city/     # 產生輸出，不進 main
-├── published/                        # 正式機上的發布快照（releases/<ts>、current 符號連結），不進 git
+├── published/                        # 舊流程的本機發布快照（releases/<ts>、current 符號連結），不進 git
 ├── docs/DESIGN.md、docs/KIT.md       # 2026-09 全站重製的設計契約與元件 API
 ├── deploy/                           # launchd 排程設定與部署文件
 ├── .github/ISSUE_TEMPLATE/           # 公開資料回報表單
 └── README.md
 ```
 
-## 資料怎麼蒐集
+## 封存前的蒐集流程
 
 - `data/sources/candidates.csv` 是候選人基本資料（`candidate_id`、姓名、城市、政黨）；`candidate_id` 是穩定 ID，
   決定候選人頁網址與所有下游資料的 join key，不因排序或插入列重編。
 - `data/sources/watchlist_accounts.csv` 是候選人 × 平台的公開帳號清單，每個帳號一列，含 `account_role`
   （campaign/personal/incumbent/party）與 `verification`（first_party/cross_ref/unverified）兩個信心欄位。
   一位候選人在同平台可以有多個帳號（例如競選粉專 + 個人粉專），抓取層會全部監看；建站時的候選人頁連結只挑
-  信心最高的一個顯示。這份清單目前的內容來自 2026-07-05 的公開來源查證（見同目錄下的查證紀錄 md 檔）。
+  信心最高的一個顯示。查證紀錄見同目錄下的 candidate-accounts-research 文件。
 - `scripts/build_social_sources.py` 把兩份 CSV 轉成抓取設定 `data/feeds/social_sources.json`。
 - 抓取層：Threads/X 走 RSSHub（預設 `https://rss.observe.tw`，可在 `.env` 用
   `MAYOR_RSSHUB_BASE` 覆寫；排程機器實際指向本機實例 `http://127.0.0.1:1200`），
@@ -97,11 +97,9 @@
   供建站使用。
 
 候選人刪除貼文本身也是需要留存的紀錄，因此 pipeline 會把上述三個自動產生檔案提交到獨立的
-`data` 分支；`main` 只保留程式碼與人工維護來源，`gh-pages` 則只保存公開網站快照。
+`data` 分支；`main` 只保留程式碼與人工維護來源。`gh-pages` 僅為舊版發布用途。
 
-## 目前完成度
-
-這是初始骨架版本：
+## 歷史開發紀錄
 
 - [x] CSV → JSON 來源設定轉換
 - [x] 真實候選人名單（六都 13 位候選人，含多平台帳號與驗證等級；林義豐因公開帳號長期
@@ -133,24 +131,10 @@ GitHub Actions 在 Python 3.11／3.13 執行同一套測試，並檢查前端 Ja
 首頁初始預渲染每欄 10 則，既有「載入更多」沿用各欄最新 400 則 bundle；
 關閉 JavaScript 時仍有首批貼文、原文連結與候選人目錄入口。
 
-## 建置與發佈
+## 舊版建置與發佈流程
 
-```bash
-python3 scripts/run_pipeline.py --skip-watch   # 不抓新貼文；仍會同步資料分支、補分類及回寫資料
-python3 scripts/validate_public_outputs.py     # 驗證 generated JSON 是否可解析、必要檔案是否存在
-python3 scripts/publish_github_pages.py --no-push  # 檢查 gh-pages worktree 複製邏輯
-```
-
-正式抓取 + 發布（正式機 sky-mini，Caddy 直接提供 `published/current`）：
-
-```bash
-python3 scripts/run_pipeline.py --publish-local
-```
-
-`--publish-local` 會把 `site/` 複製到 `published/releases/<UTC 時間>-<git sha>/`，再原子切換 `published/current`
-（保留最近 5 份）。`--publish-pages` 仍可用來同步 gh-pages 鏡像，但網域自 2026-09-25 起已改為 A 記錄直指正式機。
-
-只重建網頁（不抓資料、不發布）：`python3 scripts/generate_site_pages.py`；開發用元件總覽頁加 `--kit` → `/_kit/`。
+封存站的日常驗證只需上述離線測試與[唯讀檢查](deploy/github-pages.md)。請勿為了驗證而執行管線。
+即使用 `--skip-watch`，仍可能同步資料分支、補做分類及回寫資料。
 
 `run_pipeline.py` 會依序重建來源設定、抓取各平台更新、分類議題、建置 `site/api`、`site/data`、`site/feeds`，
 最後執行 `validate_public_outputs.py`；驗證成功後才更新 `data` 分支，驗證失敗不會發佈資料或網站。
