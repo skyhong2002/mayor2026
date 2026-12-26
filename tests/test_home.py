@@ -64,6 +64,14 @@ class HomepageTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in bundle["posts"]], ["yilan-post"])
         self.assertFalse((self.root / "data/feed/keelung.json").exists())
 
+    def test_initial_feed_media_keeps_the_original_image_without_scripting(self):
+        html = self.render()
+        self.assertEqual(html.count('hidden srcset="data:image/gif;'), 70)
+        self.assertEqual(html.count('<img loading="lazy" decoding="async" src="/assets/logo.svg"'), 70)
+        self.assertEqual(html.count('<noscript><img src="/assets/logo.svg"'), 70)
+        ordinary = home.S.render_post(self.data.all_posts()[0], self.data)
+        self.assertNotIn("srcset", ordinary)
+
     def test_initial_cards_are_bounded_and_more_data_is_preserved(self):
         html = self.render()
         parsed = HomeParser(html)
