@@ -108,5 +108,5 @@ export const REFERENCES = [
   { id: 'bluesky-search', url: 'https://bsky.app/search?q=taipei' },
 ];
 
-// Fixed clock: 27 minutes after the data snapshot (same instant as build_snapshot.py).
-export const NOW = '2026-11-30T12:30:00+08:00';
+// Fixed clock, the same instant as NOW in build_snapshot.py.
+export const NOW = '2026-11-20T12:30:00+08:00';

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Build the frozen, de-identified data fixture used for before/after screenshots.
+"""Build the synthetic data fixture used for before/after screenshots.
 
-  python3 docs/design-review/tools/make_fixture.py SRC OUT [--ref origin/data]
+  python3 docs/design-review/tools/make_fixture.py SRC OUT
 
-Reads post history from a local git ref (nothing is fetched) and keeps its
-shape: counts, timestamps, platforms, topics, text lengths, layouts. Everything
-that identifies a person is replaced: names, parties, candidate and account
-IDs, handles, URLs, post text, quotes, summaries, titles, pictures and ballot numbers.
-Counts and dates stay real, so somebody comparing them with the live site could still
-recognise a busy account: use this for screenshots, do not publish the files. The result is
-OUT/full and OUT/empty (same roster, zero posts); see build_snapshot.py.
-Requires Pillow for the placeholder pictures.
+Everything on the pages is invented from a one-time random key: people, parties, accounts,
+ballot numbers, post text, and also every quantity (posts per candidate, platform mix, topic
+shares, dates, activity, roster sizes, comparison claims). No post history, roster or comparison
+snapshot is read, so there is no mapping back to anybody. SRC only supplies the build scripts and
+the generic policy questionnaire; its real names are used once, in memory, to check that none of
+them appears in the result.
+
+The result is OUT/full and OUT/empty (same people, zero posts); see build_snapshot.py. Build once and
+use the same OUT for both versions of a comparison. Requires Pillow for the placeholder pictures.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_snapshot import NOW, RUNNER, SKIP  # noqa: E402
+from build_snapshot import NOW, RUNNER  # noqa: E402
 
 STEMS = "甲乙丙丁戊己庚辛壬癸"
 DIGITS = "一二三四五六七八九十"
@@ -56,102 +57,43 @@ POOL = {
 TITLES = ["推動時程與分期", "財源與預算", "適用對象與資格", "服務據點與設備", "資訊公開與監督", "跨單位協調", "民眾參與方式", "既有措施調整"]
 
 
-# This file is public: with a fixed seed anybody could recompute who a sample name stands for.
-# The key lives only in memory, so every run gives different names. Build once, use it for both versions.
 KEY = secrets.token_hex(32)
+UTC = dt.timezone.utc
+PARTIES = [f"示例{s}黨" for s in STEMS[:6]]
+PLATFORMS = ["facebook", "instagram", "threads", "youtube", "x", "website", "podcast"]
+CITIES_WITHOUT_TOWNSHIPS = {"keelung", "hsinchu-city", "chiayi-city"}
 
 
 def seeded(*parts: object) -> random.Random:
     return random.Random(hashlib.sha256("|".join(map(str, (KEY, *parts))).encode()).hexdigest())
 
 
-def prose(key: str, topic: str, length: int, newline: bool = False) -> str:
-    """Neutral sentences of about ``length`` characters; same key → same text."""
-    rng, pool = seeded("t", key), POOL.get(topic) or POOL["生活"]
+def prose(rng: random.Random, topic: str, length: int, newline: bool = False) -> str:
+    """Neutral sentences of about ``length`` characters."""
+    pool = POOL.get(topic) or POOL["生活"]
+    if length < 18:
+        return rng.choice(pool).split("，")[0].rstrip("。")
     out: list[str] = []
     while sum(map(len, out)) < min(length, 600):
         out.append(rng.choice([s for s in pool if s not in out] or [s for p in POOL.values() for s in p if s not in out]))
-    if length < 18:
-        return (out or [pool[0]])[0].split("，")[0].rstrip("。")
     return ("\n\n" if newline else "").join("".join(out[i:i + 2]) for i in range(0, len(out), 2))
 
 
-class Masker:
-    def __init__(self, src: Path, posts: dict[str, int]):
-        self.names: dict[str, str] = {}
-        self.parties: dict[str, str] = {}
-        self.used: set[str] = set()
-        self.cids: dict[str, str] = {}
-        self.raw_parties: set[str] = set()
-        with (src / "data/sources/candidates.csv").open(encoding="utf-8-sig") as fh:
-            per: dict[str, int] = {}
-            # Busiest first, so the "-1" pages in states.mjs always show a full timeline.
-            rows = sorted(csv.DictReader(fh), key=lambda r: -posts.get(r["candidate_id"], 0))
-            for row in rows:
-                per[row["city"]] = per.get(row["city"], 0) + 1
-                self.cids[row["candidate_id"]] = f'sample-{row["city"]}-{per[row["city"]]}'
-                self.name(row["name"])
-
-    def cid(self, real: str) -> str:
-        """Retired candidates stay in the watchlist and history without a roster row."""
-        return self.cids.setdefault(real, f"sample-retired-{len(self.cids)}")
-
-    def name(self, real: str) -> str:
-        if real not in self.names:
-            for n in range(10000):
-                rng = seeded("n", real, n)
-                fake = rng.choice(SURNAMES) + rng.choice(STEMS) + rng.choice(DIGITS)
-                if fake not in self.used or len(self.used) >= 1500:
-                    break
-            self.used.add(fake)
-            self.names[real] = fake
-        return self.names[real]
-
-    def party(self, real: str) -> str:
-        from elections.model import party_short  # short and registered spellings are one party
-        if (real or "").strip() in NO_PARTY:
-            return real
-        self.raw_parties.add(real)
-        real = party_short(real)
-        self.raw_parties.add(real)
-        if real not in self.parties:
-            i = len(self.parties)
-            self.parties[real] = "示例" + (STEMS[i // 10 - 1] if i >= 10 else "") + STEMS[i % 10] + "黨"
-        return self.parties[real]
+def shares(rng: random.Random, keys: list[str], spread: float = 0.7) -> dict[str, float]:
+    return {k: rng.gammavariate(spread, 1) + 0.01 for k in keys}
 
 
-def rewrite_csv(path: Path, change) -> list[dict]:
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh)
-        fields, rows = reader.fieldnames, list(reader)
-    rows = [change(dict(r)) for r in rows]
+def write_csv(path: Path, fields: list[str], rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fields)
+        writer = csv.DictWriter(fh, fields, restval="")
         writer.writeheader()
         writer.writerows(rows)
-    return rows
 
 
-def shuffle_numbers(path: Path) -> None:
-    """District + ballot number identify a person through the public roster, so the numbers
-    (with record ID and incumbent mark) are dealt out again inside every district."""
-    with path.open(encoding="utf-8", newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    groups: dict[tuple, list[dict]] = {}
-    for row in rows:
-        groups.setdefault((row["county"], row["category"], row["districtKey"], row["village"]), []).append(row)
-    for key, members in groups.items():
-        slots = [{k: m[k] for k in ("id", "number", "incumbent")} for m in members]
-        # A rotation, not a shuffle: nobody may end up with their own number again.
-        turn = seeded("ballot", *key).randrange(1, len(slots)) if len(slots) > 1 else 0
-        slots = slots[turn:] + slots[:turn]
-        for member, slot in zip(members, slots):
-            member.update(slot)
-        members.sort(key=lambda m: int(m["number"]))
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, list(rows[0]))
-        writer.writeheader()
-        writer.writerows(m for members in groups.values() for m in members)
+def write_json(path: Path, value) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
 
 
 def pictures(root: Path) -> tuple[list[dict], list[str]]:
@@ -179,151 +121,178 @@ def pictures(root: Path) -> tuple[list[dict], list[str]]:
     return posts, people
 
 
-def mask_comparisons(stage: Path, masker: Masker) -> None:
-    import comparison_facets
-    import comparison_races
-    from build_issue_comparisons import split_source
-    root = stage / "data/comparisons"
-    (root / "website-sources.json").unlink()  # collection input with real sites; pages do not read it
-    for path in sorted(root.glob("*.json.gz")):
-        if path.name.endswith("-facets.json.gz"):
-            continue
-        city = path.name.split(".")[0]
-        data = json.loads(gzip.decompress(path.read_bytes()))
-        facet_path = root / f"{city}-facets.json.gz"
-        compact = json.loads(gzip.decompress(facet_path.read_bytes()))
-        roster = {c["name"]: c for c in comparison_races.race_roster(city)}
-        ids = {}
-        for c in data["candidates"]:
-            new = roster[masker.name(c["name"])]
-            ids[c["id"]] = new["id"]
-            c.update({k: new[k] for k in c if k in new})
-        quotes: dict[str, list[str]] = {}
-        for c in data["claims"]:
-            c["candidateId"] = ids[c["candidateId"]]
-            c["quote"] = prose("q" + c["id"], c["topic"], len(c["quote"]))
-            c["summary"] = prose("s" + c["id"], c["topic"], len(c["summary"]))
-            c["subtopic"] = seeded(c["id"]).choice(TITLES)
-            c["sourceHeading"] = c["conditions"] = ""
-            quotes.setdefault(c["sourceId"], []).append(c["quote"])
-        for s in data["sources"]:
-            s["candidateId"] = ids[s["candidateId"]]
-            s["text"] = "\n".join(quotes.get(s["id"]) or [prose(s["id"], "生活", 40)])
-            s["title"], s["headings"], s["alternatives"] = s["text"][:24], [], []
-            s["url"] = f'https://example.com/{s["platform"]}/{s["id"]}'
-        data["extractionProvenance"] = [{"reviewed": [p["id"] for s in data["sources"] for p in split_source(s)]}]
-        for key in ("citationRecovery", "retopicProvenance"):
-            data.pop(key, None)
-        for topic in data["topics"]:
-            for f in topic.get("briefFindings") or []:
-                f["text"] = prose(str(f["claimIds"]), topic["name"], len(f["text"]))
-            for i, q in enumerate(topic["questions"]):
-                q["title"] = f'{topic["name"]}：{TITLES[i % len(TITLES)]}' + (f"（{i // len(TITLES) + 1}）" if i >= len(TITLES) else "")
-                if q.get("summary"):
-                    q["summary"] = prose(q["id"], topic["name"], len(q["summary"]))
-                for r in q["rows"]:
-                    r["candidateId"] = ids[r["candidateId"]]
-                    r["summary"] = prose(q["id"] + r["candidateId"], topic["name"], len(r.get("summary") or ""))
-                    r.pop("verificationReason", None)
-                q.pop("verification", None)
-        for topic in compact["topics"]:
-            for i, f in enumerate(topic["facets"]):
-                f["title"] = f'{topic["name"]}{TITLES[i]}'
-                for r in f["rows"]:
-                    r["candidateId"] = ids[r["candidateId"]]
-                    for n, p in enumerate(r["highlights"]):
-                        p["text"] = prose(f'{f["id"]}{r["candidateId"]}{n}', topic["name"], len(p["text"]))
-        compact["snapshotHash"] = comparison_facets.snapshot_hash(data)
-        for target, value in ((path, data), (facet_path, compact)):
-            target.write_bytes(gzip.compress(json.dumps(value, ensure_ascii=False).encode(), 1))
+def person(rng: random.Random) -> str:
+    return rng.choice(SURNAMES) + rng.choice(STEMS) + rng.choice(DIGITS)
 
 
-def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
-    history = subprocess.run(["git", "show", f"{ref}:data/feeds/social_candidates.jsonl"], cwd=src, check=True, capture_output=True).stdout
-    posts: dict[str, int] = {}
-    for line in filter(None, history.decode().split("\n")):
-        cid = json.loads(line).get("candidate_id")
-        posts[cid] = posts.get(cid, 0) + 1
-    masker = Masker(src, posts)
-    now = dt.datetime.fromisoformat(NOW)
-    images, faces = pictures(stage / "site/assets")
+def make_roster(stage: Path) -> dict[str, list[dict]]:
+    """Ballot lists for every county; returns the mayoral race per county."""
+    from elections.model import COUNTIES, MUNICIPALITIES
+    root = stage / "data/elections/2026"
+    shutil.rmtree(root, ignore_errors=True)
+    stamp = (dt.datetime.fromisoformat(NOW) - dt.timedelta(days=4)).isoformat()
+    rows, seats, races, issues = [], [], {}, []
+    used: set[str] = set()
+    gap = seeded("gap").choice([s for s, _, _ in COUNTIES if s not in MUNICIPALITIES | CITIES_WITHOUT_TOWNSHIPS | {"lienchiang"}])
 
-    def candidate(r):
-        return {**r, "candidate_id": masker.cids[r["candidate_id"]], "name": masker.name(r["name"]), "party": masker.party(r["party"])}
-    rewrite_csv(stage / "data/sources/candidates.csv", candidate)
-    accounts: dict[str, str] = {}
+    def add(rng, county, category, key, size, **place):
+        members = []
+        for number in range(1, size + 1):
+            name = person(rng)
+            while category.endswith("-mayor") and category != "township-mayor" and name in used:
+                name = person(rng)
+            used.add(name)
+            members.append({"id": f"{county}-{category}-{key}-{number:02d}", "category": category, "county": county, "districtKey": key,
+                            "number": number, "name": name, "party": rng.choice(PARTIES + ["無"] * 3),
+                            "incumbent": "", "numberSource": "https://example.com/announcement.pdf",
+                            "numberFetchedAt": stamp, "rosterSource": "https://example.com/roster", **place})
+        if rng.random() < 0.6:
+            rng.choice(members)["incumbent"] = "Y"
+        rows.extend(members)
+        return members
 
-    def account(r):
-        cid = masker.cid(r["candidate_id"])
-        n = sum(1 for v in accounts.values() if v.startswith(f'{cid}-{r["platform"]}'))
-        accounts[r["account_id"]] = aid = f'{cid}-{r["platform"]}' + (f"-{n + 1}" if n else "")
-        handle = aid.replace("sample-", "").replace("-", ".")
-        return {**r, "account_id": aid, "candidate_id": cid, "handle": handle, "url": f"https://example.com/{aid}",
-                "evidence": "由競選官網頁首連結確認（示意資料）", "feed_url": "https://example.com/feed.xml" if r.get("feed_url") else ""}
-    watch = rewrite_csv(stage / "data/sources/watchlist_accounts.csv", account)
+    for county, label, _ in COUNTIES:
+        rng = seeded("roster", county)
+        municipal = county in MUNICIPALITIES
+        races[county] = add(rng, county, "municipal-mayor" if municipal else "county-mayor", "all",
+                            6 if county == "taipei" else rng.randint(2, 6), district=label)
+        council = "municipal-councilor" if municipal else "county-councilor"
+        for d in range(1, rng.randint(4, 8)):
+            size = rng.randint(4, 12)
+            add(rng, county, council, f"d{d:02d}", size, district=f"第{d}選舉區")
+            seats.append({"category": council, "district": f"{label}第{d}選舉區", "registered": size, "seats": max(1, size - rng.randint(1, 4))})
+        unit, village = ("區", "里") if municipal or county in CITIES_WITHOUT_TOWNSHIPS else ("鄉", "村")
+        for t in range(rng.randint(5, 9)):
+            township, tkey = f"示例{STEMS[t]}{unit}", f"t{(t + 1) * 10:03d}"
+            if unit == "鄉":
+                add(rng, county, "township-mayor", tkey, rng.randint(1, 4), township=township, district=township)
+            if county == gap:
+                for category, size in (("township-rep", rng.randint(8, 20)), ("village-chief", rng.randint(20, 45))):
+                    issues += [{"kind": "registered-without-number", "category": category, "county": county, "district": township,
+                                "name": "", "status": "pending-source", "explanation": "", "evidence": "", "note": ""}] * size
+                continue
+            if unit == "鄉":
+                for d in (1, 2):
+                    size = rng.randint(3, 9)
+                    add(rng, county, "township-rep", f"{tkey}-d{d:02d}", size, township=township, district=f"第{d}選舉區")
+                    seats.append({"category": "township-rep", "district": f"{label}{township}第{d}選舉區", "registered": size, "seats": max(1, size - 2)})
+            for v in range(rng.randint(6, 14)):
+                name = f"{STEMS[v // 10]}{DIGITS[v % 10]}{village}"
+                add(rng, county, "village-chief", f"{tkey}-v{v + 1:04d}", rng.randint(1, 3), township=township, district=name, village=name)
+    fields = ["id", "category", "county", "township", "district", "districtKey", "village", "number", "name", "gender", "birthYear",
+              "party", "incumbent", "numberSource", "numberFetchedAt", "rosterSource", "profileSource"]
+    write_csv(root / "candidates.csv", fields, rows)
+    names = {slug: label for slug, label, _ in COUNTIES}
+    write_csv(root / "registered.csv", ["category", "district", "registeredOn", "name", "party", "note", "page", "source"],
+              [{"category": r["category"], "district": names[c], "name": r["name"], "party": r["party"], "source": "https://example.com/roster"}
+               for c, race in races.items() for r in race])
+    write_csv(root / "registered-seats.csv", ["category", "district", "registered", "seats"], seats)
+    totals = {}
+    for r in rows:
+        entry = totals.setdefault(r["category"], {"officialRegistered": 0, "districts": set()})
+        entry["officialRegistered"] += 1
+        entry["districts"].add((r["county"], r["districtKey"]))
+    write_json(root / "reconciliation.json", {
+        "generatedAt": stamp, "coverage": {"counties": len(COUNTIES), "missingRoutes": []}, "issues": issues, "sources": {},
+        "totals": {c: {"officialRegistered": e["officialRegistered"], "officialQualified": e["officialRegistered"],
+                       "officialSeats": len(e["districts"])} for c, e in totals.items()}})
+    write_json(root / "sources.json", {"generatedAt": stamp, "sources": []})
+    return races
 
-    def ballot(r):
-        return {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"]),
-                "birthYear": str(1955 + seeded(r["name"]).randrange(40)) if r.get("birthYear") else ""}
-    ballots = stage / "data/elections/2026/candidates.csv"
-    rewrite_csv(ballots, ballot)
-    shuffle_numbers(ballots)
-    registered = stage / "data/elections/2026/registered.csv"
-    rows = rewrite_csv(registered, lambda r: {**r, "name": masker.name(r["name"]), "party": masker.party(r["party"]),
-                                              "registeredOn": "", "page": "", "note": ""})
-    # Row order lines up with the public file, so it is shuffled as well.
-    seeded("registered").shuffle(rows)
-    with registered.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    report_path = stage / "data/elections/2026/reconciliation.json"
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    for issue in report.get("issues") or []:
-        issue.update(name=masker.name(issue["name"]) if issue.get("name") else "", explanation="", evidence="", note="")
-    report_path.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
-    mask_comparisons(stage, masker)
 
+def make_people(stage: Path, races: dict[str, list[dict]]) -> tuple[list[dict], list[dict], dict[str, int]]:
+    """Tracked mayoral candidates, their accounts and how many posts each will have."""
+    people, accounts, volume = [], [], {}
+    for city, race in races.items():
+        rng = seeded("tracked", city)
+        size = {"taipei": 3, "lienchiang": 1, "taoyuan": 2}.get(city) or rng.randint(1, min(4, len(race)))
+        for n, member in enumerate(rng.sample(race, size), 1):
+            cid = f"sample-{city}-{n}"
+            people.append({"candidate_id": cid, "name": member["name"], "city": city, "party": "" if member["party"] == "無" else member["party"]})
+            # The first two pages used in states.mjs need a long and a very short timeline.
+            tier = {"sample-taipei-1": "long", "sample-taipei-2": "middle", "sample-taipei-3": "few", "sample-lienchiang-1": "tiny"}.get(cid) \
+                or rng.choice(["long", "middle", "middle", "few", "few", "tiny", "none"] if n > 1 else ["long", "middle", "middle", "few"])
+            volume[cid] = rng.randint(*{"long": (420, 980), "middle": (60, 320), "few": (12, 29), "tiny": (1, 4), "none": (0, 0)}[tier])
+            kinds = ["facebook"] + [p for p in PLATFORMS[1:] if rng.random() < {"instagram": .7, "threads": .6, "youtube": .5, "x": .3, "website": .4, "podcast": .1}[p]]
+            kinds += [p for p in ("line_oa", "tiktok") if rng.random() < 0.25]
+            if cid == "sample-taipei-1":
+                kinds = ["website", "facebook", "facebook", "instagram", "threads", "youtube", "x", "line_oa", "instagram"]
+            for i, platform in enumerate(kinds):
+                nth = kinds[:i].count(platform)
+                aid = f"{cid}-{platform}" + (f"-{nth + 1}" if nth else "")
+                off = cid == "sample-taipei-1" and i == len(kinds) - 1 or rng.random() < 0.05 and i > 0
+                accounts.append({"account_id": aid, "candidate_id": cid, "city": city, "platform": platform,
+                                 "handle": aid.replace("sample-", "").replace("-", "."), "url": f"https://example.com/{aid}",
+                                 "account_role": "personal" if nth else "campaign",
+                                 "verification": "unverified" if off else rng.choice(["first_party", "first_party", "cross_ref"]),
+                                 "evidence": "由競選官網頁首連結確認（示意資料）", "last_checked": "", "active": "false" if off else "true",
+                                 "feed_url": "https://example.com/feed.xml" if platform == "podcast" else ""})
+    write_csv(stage / "data/sources/candidates.csv", ["candidate_id", "name", "city", "party"], people)
+    write_csv(stage / "data/sources/watchlist_accounts.csv", list(accounts[0]), accounts)
+    return people, accounts, volume
+
+
+def make_posts(stage: Path, people: list[dict], accounts: list[dict], volume: dict[str, int], images: list[dict]) -> dict[str, list[dict]]:
+    import classify_context
+    now, topics = dt.datetime.fromisoformat(NOW), [t for t in POOL if t != "城市治理與空間"]
+    posts, cache, serial = {}, {}, 0
+    for who in people:
+        cid = who["candidate_id"]
+        rng = seeded("posts", cid)
+        usable = [a for a in accounts if a["candidate_id"] == cid and a["active"] == "true" and a["platform"] in PLATFORMS]
+        mix, interest = shares(rng, [a["account_id"] for a in usable]), shares(rng, topics, 0.5)
+        interest["競選"] += 0.8 * max(interest.values())
+        platform_of = {a["account_id"]: a["platform"] for a in usable}
+        # An invented rhythm: a level that drifts from week to week, plus preferred weekdays.
+        level, days = 1.0, []
+        week = [rng.uniform(0.3, 1.6) for _ in range(7)]
+        for back in range(160):
+            level = min(3.0, max(0.05, level * rng.uniform(0.75, 1.33)))
+            days.append(level * week[back % 7])
+        replies, rows = rng.uniform(0.01, 0.2), []
+        for _ in range(volume[cid]):
+            serial += 1
+            back = rng.choices(range(160), days)[0]
+            at = now - dt.timedelta(days=back, hours=rng.uniform(0.2, 15), minutes=rng.randrange(60))
+            aid = rng.choices(list(mix), list(mix.values()))[0]
+            platform = platform_of[aid]
+            chosen = list(dict.fromkeys(rng.choices(topics, [interest[t] for t in topics], k=rng.choice([1, 1, 2, 2, 3]))))
+            pid = f"{platform}:sample{serial:05d}"
+            reply = rng.random() < replies
+            length = rng.randint(8, 40) if platform == "youtube" else int(min(520, rng.lognormvariate(4.7, 0.8)))
+            rows.append({
+                "id": pid, "candidate_id": cid, "city": who["city"], "platform": platform, "source_id": aid, "media": [],
+                "url": f"https://example.com/{pid.replace(':', '/')}", "posted_at": at.isoformat(), "fetched_at": now.isoformat(),
+                "text": prose(rng, chosen[0], length, rng.random() < 0.5), "topics": chosen,
+                "topic_scores": {t: round(rng.uniform(0.35, 0.95), 2) for t in chosen}, "agendaRelevance": round(rng.random(), 2),
+                "postingIntent": {"type": "responsive" if reply else "self_initiated", "label": "回應他方觀點" if reply else "主動發文",
+                                  "confidence": round(rng.uniform(0.6, 0.98), 2), "reason": "示意資料。"},
+                "classification": {"method": "ai", "model": "sample-model", "rubricVersion": "sample", "classifiedAt": now.isoformat(),
+                                   "inputHash": pid, "intentVerificationVersion": classify_context.INTENT_VERIFICATION_VERSION}})
+            if rng.random() < 0.45:
+                cache[pid] = rng.choice(images)
+        posts[cid] = sorted(rows, key=lambda r: r["posted_at"])
     feeds = stage / "data/feeds"
     feeds.mkdir(parents=True, exist_ok=True)
-    image_cache, post_ids = {}, {}
-    for name in ("social_feed_inbox.jsonl", "social_candidates.jsonl"):
-        raw = subprocess.run(["git", "show", f"{ref}:data/feeds/{name}"], cwd=src, check=True, capture_output=True).stdout
-        out = []
-        for line in filter(None, raw.decode().split("\n")):
-            row = json.loads(line)
-            if row.get("candidate_id") not in masker.cids or row.get("source_id") not in accounts:
-                continue
-            pid = post_ids.setdefault(row["id"], f'{row["platform"]}:sample{len(post_ids):05d}')
-            topics = row.get("topics") or ["生活"]
-            row.update(id=pid, candidate_id=masker.cids[row["candidate_id"]], source_id=accounts[row["source_id"]],
-                       url=f"https://example.com/{pid.replace(':', '/')}",
-                       text=prose(pid, topics[0], len(row.get("text") or ""), "\n" in (row.get("text") or "")))
-            if row.get("media"):
-                image_cache[pid] = images[seeded("i", pid).randrange(len(images))]
-                row["media"] = []
-            if isinstance(row.get("postingIntent"), dict):
-                row["postingIntent"]["reason"] = "示意資料：依貼文內容判斷。"
-            out.append(json.dumps(row, ensure_ascii=False))
-        (feeds / name).write_text("\n".join(out) + "\n", encoding="utf-8")
-    people = {r["candidate_id"]: r["name"] for r in csv.DictReader((stage / "data/sources/candidates.csv").open(encoding="utf-8"))}
-    (feeds / "source_profiles.json").write_text(json.dumps(
-        {a["account_id"]: {"display_name": people[a["candidate_id"]]} for a in watch if a["candidate_id"] in people}, ensure_ascii=False), encoding="utf-8")
+    everything = sorted((r for rows in posts.values() for r in rows), key=lambda r: r["posted_at"])
+    for name in ("social_candidates.jsonl", "social_feed_inbox.jsonl"):
+        (feeds / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in everything), encoding="utf-8")
+    names = {p["candidate_id"]: p["name"] for p in people}
+    write_json(feeds / "source_profiles.json", {a["account_id"]: {"display_name": names[a["candidate_id"]]} for a in accounts})
+    write_json(stage / "state/feed_image_cache.json", cache)
+    return posts
 
-    # Deterministic operating state: mostly healthy, a few failing or late sources.
-    state = stage / "state"
-    state.mkdir(exist_ok=True)
-    face = {cid: faces[seeded("f", cid).randrange(len(faces))] for cid in people}
-    with_face = {cid for cid in people if seeded("has", cid).random() < 0.8}
-    (state / "source_avatar_cache.json").write_text(json.dumps(
-        {a["account_id"]: {"file": face[a["candidate_id"]]} for a in watch if a["candidate_id"] in with_face}))
-    (state / "feed_image_cache.json").write_text(json.dumps(image_cache))
+
+def make_state(stage: Path, people: list[dict], accounts: list[dict], faces: list[str]) -> None:
+    """Portraits and operating state: mostly healthy, a few failing sources."""
+    now = dt.datetime.fromisoformat(NOW)
+    face = {p["candidate_id"]: seeded("face", p["candidate_id"]).choice(faces) for p in people if seeded("has", p["candidate_id"]).random() < 0.8}
+    write_json(stage / "state/source_avatar_cache.json", {a["account_id"]: {"file": face[a["candidate_id"]]} for a in accounts if a["candidate_id"] in face})
     entries, errors = {}, []
-    for a in watch:
-        # Not fetched here: website adapters are looked up by the real candidate ID, which is masked.
-        if a["platform"] in ("line_oa", "line_openchat", "tiktok", "website") or a.get("active") != "true":
+    for a in accounts:
+        if a["platform"] in ("line_oa", "tiktok", "website") or a["active"] != "true":
             continue
-        rng = seeded("s", a["account_id"])
+        rng = seeded("state", a["account_id"])
         at = now - dt.timedelta(hours=rng.uniform(0.5, 5.5))
         entry = {"last_attempt_at": at.isoformat(), "last_success_at": at.isoformat(), "last_items": rng.randrange(1, 12),
                  "interval_hours": 12 if a["platform"] == "instagram" else 6, "consecutive_failures": 0}
@@ -332,17 +301,88 @@ def mask_stage(stage: Path, src: Path, ref: str) -> Masker:
                          last_error_at=at.isoformat(), consecutive_failures=rng.randrange(1, 5))
             errors.append({"recorded_at": at.isoformat(), "source_id": a["account_id"], "message": "request timed out"})
         entries[a["account_id"]] = entry
-    (state / "social_fetch_state.json").write_text(json.dumps({"version": 2, "sources": entries, "platforms": {}}))
-    (feeds / "social_feed_errors.jsonl").write_text("".join(json.dumps(e) + "\n" for e in sorted(errors, key=lambda e: e["recorded_at"])))
-    api = stage / "site/api"
-    api.mkdir(parents=True, exist_ok=True)
-    (api / "pipeline-runtime.json").write_text(json.dumps({"status": "succeeded", "currentStep": "", "heartbeatAt": NOW, "startedAt": NOW, "steps": []}))
+    write_json(stage / "state/social_fetch_state.json", {"version": 2, "sources": entries, "platforms": {}})
+    (stage / "data/feeds/social_feed_errors.jsonl").write_text("".join(json.dumps(e) + "\n" for e in sorted(errors, key=lambda e: e["recorded_at"])))
+    write_json(stage / "site/api/pipeline-runtime.json", {"status": "succeeded", "currentStep": "", "heartbeatAt": NOW, "startedAt": NOW, "steps": []})
     portraits = stage / "site/assets/comparison-avatars"
     shutil.rmtree(portraits, ignore_errors=True)
-    portraits.mkdir()
-    for cid in with_face:
-        shutil.copy2(stage / "site/assets/source-avatars" / face[cid], portraits / f"{cid}.webp")
-    return masker
+    portraits.mkdir(parents=True)
+    for cid, file in face.items():
+        shutil.copy2(stage / "site/assets/source-avatars" / file, portraits / f"{cid}.webp")
+
+
+def make_comparisons(stage: Path, posts: dict[str, list[dict]]) -> None:
+    import comparison_facets
+    import comparison_races
+    from build_issue_comparisons import TOPICS, split_source
+    root = stage / "data/comparisons"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    until = dt.datetime.fromisoformat(NOW) - dt.timedelta(days=9)
+    for city, city_name, _ in comparison_races.COUNTIES:
+        rng = seeded("compare", city)
+        roster = comparison_races.race_roster(city)
+        sources: dict[str, dict] = {}
+        for c in roster:
+            for post in posts.get(c["id"], []):
+                if dt.datetime.fromisoformat(post["posted_at"]) < until and rng.random() < 0.6:
+                    sid = f"s{len(sources):05d}"
+                    sources[sid] = {"id": sid, "candidateId": c["id"], "kind": "post", "platform": post["platform"], "postedAt": post["posted_at"],
+                                    "fetchedAt": post["posted_at"], "text": "", "title": "", "headings": [], "alternatives": [], "clusterId": sid,
+                                    "url": post["url"], "accountRole": "campaign", "verification": "first_party"}
+        by_person = {c["id"]: [s for s in sources.values() if s["candidateId"] == c["id"]] for c in roster}
+        speakers = [cid for cid, own in by_person.items() if own]
+        claims, topics, compact = [], [], []
+
+        def claim(cid: str, topic: str, extra: str = "") -> str:
+            source = rng.choice(by_person[cid])
+            quote = extra + prose(rng, topic, rng.randint(24, 110))
+            source["text"] += ("\n" if source["text"] else "") + quote
+            claims.append({"id": f"{city}c{len(claims):05d}", "candidateId": cid, "sourceId": source["id"], "topic": topic, "quote": quote,
+                           "summary": prose(rng, topic, 40), "assertionType": rng.choice(["政策承諾", "政策承諾", "成果自述", "批評監督"]),
+                           "subtopic": rng.choice(TITLES), "sourceHeading": "", "conditions": ""})
+            return claims[-1]["id"]
+
+        for topic, tid in TOPICS.items():
+            questions = []
+            for q in range(rng.randint(5, 26) if city == "taipei" else rng.randint(0, 5)) if speakers else ():
+                rows = []
+                for cid in rng.sample(speakers, rng.randint(1, len(speakers))):
+                    # Somebody with a handful of posts cannot have a full programme.
+                    if len(by_person[cid]) < 20 and rng.random() < 0.7 and speakers != [cid]:
+                        continue
+                    # One phrase that a single candidate uses, so a search can be checked against the selection.
+                    only = "將試辦青年租金補助。" if (topic, cid) == ("住宅", "sample-taipei-2") else ""
+                    rows.append({"candidateId": cid, "claimIds": [claim(cid, topic, only) for _ in range(rng.randint(1, 3))],
+                                 "summary": prose(rng, topic, 48), "verified": True})
+                if rows:
+                    questions.append({"id": f"{tid}-{len(questions):03d}", "rows": rows, "claimIds": [i for r in rows for i in r["claimIds"]],
+                                      "title": f"{topic}：{TITLES[len(questions) % len(TITLES)]}" + (f"（{len(questions) // len(TITLES) + 1}）" if len(questions) >= len(TITLES) else ""),
+                                      "relation": "方向相近" if len(rows) > 1 else "尚無法比較", "summary": prose(rng, topic, 60), "summaryVerified": True})
+            topics.append({"id": tid, "name": topic, "questions": questions, "briefFindings": []})
+            parts = min(len(questions), 4 if len(questions) >= 20 else 2)
+            facets = []
+            for i in range(parts):
+                members = questions[i::parts]
+                refs: dict[str, list[str]] = {}
+                for question in members:
+                    for r in question["rows"]:
+                        refs.setdefault(r["candidateId"], []).extend(r["claimIds"])
+                ids = [question["id"] for question in members]
+                facets.append({"id": comparison_facets.facet_id(tid, ids), "title": f"{topic}{TITLES[i]}", "questionIds": ids, "provenance": [],
+                               "rows": [{"candidateId": cid, "verified": True, "highlights": [
+                                   {"text": prose(rng, topic, rng.randint(30, 80)), "claimIds": [ref]} for ref in own[:rng.randint(1, 3)]]} for cid, own in refs.items()]})
+            compact.append({"id": tid, "name": topic, "facets": facets})
+        for s in sources.values():
+            s["text"] = s["text"] or prose(rng, "生活", 40)
+            s["title"] = s["text"][:24]
+        stamp = until.isoformat()
+        data = {"race": {"id": city, "name": city_name}, "candidates": roster, "sources": list(sources.values()), "claims": claims, "topics": topics,
+                "limitations": [], "policyFailures": [], "sourceFailures": [], "analysisAt": stamp, "generatedAt": stamp, "manifestHash": "sample",
+                "requestedModel": "sample", "rawSourceCount": len(sources), "extractionProvenance": [{"reviewed": [part["id"] for s in sources.values() for part in split_source(s)]}]}
+        facets_file = {"version": 1, "snapshotHash": comparison_facets.snapshot_hash(data), "topics": compact}
+        for name, value in ((city, data), (f"{city}-facets", facets_file)):
+            (root / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(value, ensure_ascii=False).encode(), 1))
 
 
 STATUS = """
@@ -365,15 +405,22 @@ def build_api(stage: Path) -> None:
 
 def export(stage: Path, out: Path) -> None:
     shutil.rmtree(out, ignore_errors=True)
-    # Named files only: the other source files (raw announcements, research notes) are full of real names.
-    for rel in ("data/sources/candidates.csv", "data/sources/watchlist_accounts.csv", "data/sources/policy_questions.json",
-                "data/elections/2026/candidates.csv", "data/elections/2026/registered.csv",
-                "data/elections/2026/reconciliation.json", "data/elections/2026/sources.json"):
+    for rel in ("data/sources/candidates.csv", "data/sources/watchlist_accounts.csv", "data/sources/policy_questions.json"):
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(stage / rel, out / rel)
-    for rel in ("data/comparisons", "site/api", "site/feeds", "site/data/elections",
+    for rel in ("data/elections", "data/comparisons", "site/api", "site/feeds", "site/data/elections",
                 "site/assets/feed-images", "site/assets/source-avatars", "site/assets/comparison-avatars"):
         shutil.copytree(stage / rel, out / rel)
+
+
+def real_terms(src: Path) -> tuple[set[str], set[str], set[str]]:
+    """Real names, parties and candidate IDs in the checkout, for the final check only."""
+    def column(rel: str, key: str) -> set[str]:
+        with (src / rel).open(encoding="utf-8-sig", newline="") as fh:
+            return {(row.get(key) or "").strip() for row in csv.DictReader(fh)}
+    files = ("data/sources/candidates.csv", "data/elections/2026/candidates.csv", "data/elections/2026/registered.csv")
+    return (set().union(*(column(f, "name") for f in files)), set().union(*(column(f, "party") for f in files)),
+            column(files[0], "candidate_id"))
 
 
 def values(path: Path) -> set[str]:
@@ -406,19 +453,18 @@ def values(path: Path) -> set[str]:
     return found
 
 
-def leaks(root: Path, masker: Masker) -> list[str]:
-    """Files that still hold a real name, candidate ID or party. Names of three or more characters
-    and parties of four or more are found anywhere in a text. Shorter ones are also ordinary words,
+def leaks(root: Path, names: set[str], parties: set[str], cids: set[str]) -> list[str]:
+    """Files that hold a real name, party or candidate ID. Names of three or more characters and
+    parties of four or more are found anywhere in a text. Shorter ones are also ordinary words,
     so they only count when they stand alone between punctuation, as in "某甲（臺北）"."""
-    fake = set(masker.names.values())
-    names = {n for n in masker.names if n.strip()} - fake
-    parties = {p for p in masker.raw_parties if p.strip()} - NO_PARTY
+    names = {n for n in names if n}
+    parties = {p for p in parties if p} - NO_PARTY
     whole = names | parties
     short = {n for n in names if len(n) == 2} | {p for p in parties if len(p) < 4}
     anywhere: dict[int, set[str]] = {}
     for name in [n for n in names if len(n) >= 3] + [p for p in parties if len(p) >= 4]:
         anywhere.setdefault(len(name), set()).add(name)
-    ids = re.compile("|".join(sorted(map(re.escape, masker.cids), key=len, reverse=True)))
+    ids = re.compile("|".join(sorted(map(re.escape, cids), key=len, reverse=True)))
     found = []
     checked: set[str] = set()   # most text repeats across files
     for path in sorted(root.rglob("*")):
@@ -426,11 +472,11 @@ def leaks(root: Path, masker: Masker) -> list[str]:
             continue
         hits = set()
         for value in values(path):
-            if value.strip() in whole:
-                hits.add(value.strip())
             if value in checked:
                 continue
             before = len(hits)
+            if value.strip() in whole:
+                hits.add(value.strip())
             hits.update(ids.findall(value))
             hits.update(short.intersection(re.split(r"[^\u3400-\u9fff]+", value)))
             for size, group in anywhere.items():
@@ -446,38 +492,38 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("src", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--ref", default="origin/data")
     args = parser.parse_args()
     src, out = args.src.resolve(), args.out.resolve()
     if src == out or src in out.parents:
-        parser.error("OUT must be outside the checkout: it holds real data while it is being built")
+        parser.error("OUT must be outside the checkout")
     stage = out / "stage"
     kept = False
     try:
         shutil.rmtree(stage, ignore_errors=True)
-        stage.mkdir(parents=True)
-        for item in src.iterdir():
-            if item.name not in SKIP and item.name != ".env":
-                (shutil.copytree if item.is_dir() else shutil.copy2)(item, stage / item.name)
-        shutil.copytree(src / "site/assets", stage / "site/assets", ignore=shutil.ignore_patterns("feed-images", "source-avatars"))
+        (stage / "site/api").mkdir(parents=True)
+        # Code and the generic questionnaire only; every other input is written below.
+        shutil.copytree(src / "scripts", stage / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (stage / "data/sources").mkdir(parents=True)
+        shutil.copy2(src / "data/sources/policy_questions.json", stage / "data/sources/policy_questions.json")
         sys.path.insert(0, str(stage / "scripts"))
-        masker = mask_stage(stage, src, args.ref)
+        images, faces = pictures(stage / "site/assets")
+        people, accounts, volume = make_people(stage, make_roster(stage))
+        posts = make_posts(stage, people, accounts, volume, images)
+        make_state(stage, people, accounts, faces)
+        make_comparisons(stage, posts)
         build_api(stage)
         export(stage, out / "full")
         for name in ("social_feed_inbox.jsonl", "social_candidates.jsonl"):
             (stage / "data/feeds" / name).write_text("")
         build_api(stage)
         export(stage, out / "empty")
-        found = leaks(out / "full", masker) + leaks(out / "empty", masker)
+        found = [line for name in ("full", "empty") for line in leaks(out / name, *real_terms(src))]
         if found:
-            raise SystemExit("real names or IDs left in the export, nothing kept:\n" + "\n".join(found[:20]))
+            raise SystemExit("real names or IDs in the export, nothing kept (run again for new samples):\n" + "\n".join(found[:20]))
         kept = True
     finally:
-        # Whatever went wrong (full disk, Ctrl-C, a leak), no real or unchecked data stays behind.
         for folder in [stage] + ([] if kept else [out / "full", out / "empty"]):
             shutil.rmtree(folder, ignore_errors=True)
-    # Names to look for when checking that nothing leaked; never commit this file.
-    (out / "real-names.json").write_text(json.dumps({"ids": masker.cids, "names": masker.names, "parties": masker.parties}, ensure_ascii=False))
     print(out)
     return 0
 

@@ -155,10 +155,10 @@ class FixturePrivacyTests(unittest.TestCase):
         self.tool = make_fixture
 
     def test_leftover_real_names_and_ids_are_found(self):
-        masker = mock.Mock(names={"真實姓名": "林甲一", "甲乙": "林甲二"}, raw_parties={"真實政黨", "無"}, cids={"real-person": "sample-taipei-1"})
+        real = ({"真實姓名", "甲乙"}, {"真實政黨", "無"}, {"real-person"})
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "a.json").write_text('{"name": "林甲一", "id": "sample-taipei-1"}')
-            self.assertEqual(self.tool.leaks(Path(tmp), masker), [])
+            self.assertEqual(self.tool.leaks(Path(tmp), *real), [])
             (Path(tmp) / "b.csv").write_text("id,name\n1,真實姓名\n")
             (Path(tmp) / "c.xml").write_text("<link>/taipei/real-person/</link>")
             (Path(tmp) / "d.json").write_text(json.dumps({"text": "候選人真實姓名表示"}))  # escaped, inside a sentence
@@ -166,22 +166,31 @@ class FixturePrivacyTests(unittest.TestCase):
             (Path(tmp) / "f.json").write_text('["真實政黨"]')
             (Path(tmp) / "h.xml").write_text("<title>甲乙（某市）貼文更新</title>")
             (Path(tmp) / "g.json").write_text('["天干有甲乙丙丁"]')  # a two-character name inside a word is no hit
-            self.assertEqual([line[0] for line in self.tool.leaks(Path(tmp), masker)], ["b", "c", "d", "e", "f", "h"])
+            self.assertEqual([line[0] for line in self.tool.leaks(Path(tmp), *real)], ["b", "c", "d", "e", "f", "h"])
 
     def test_sample_names_cannot_be_recomputed_from_the_public_code(self):
         first = [self.tool.seeded("n", "某人", i).random() for i in range(3)]
         with mock.patch.object(self.tool, "KEY", "another run"):
             self.assertNotEqual(first, [self.tool.seeded("n", "某人", i).random() for i in range(3)])
 
-    def test_nobody_keeps_their_ballot_number(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "c.csv"
-            path.write_text("id,county,category,districtKey,village,number,name,incumbent\n"
-                            + "".join(f"r{i},taipei,mayor,all,,{i},n{i},\n" for i in range(1, 6)))
-            self.tool.shuffle_numbers(path)
-            rows = [line.split(",") for line in path.read_text().split()[1:]]
-        self.assertEqual([r[5] for r in rows], ["1", "2", "3", "4", "5"])
-        self.assertTrue(all(r[6] != "n" + r[5] for r in rows))
+    def test_people_and_quantities_come_from_the_key_alone(self):
+        def build(key):
+            opened = []
+            real_open = Path.open
+            def spy(path, *args, **kwargs):
+                opened.append(Path(path))
+                return real_open(path, *args, **kwargs)
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.tool, "KEY", key), mock.patch.object(Path, "open", spy):
+                stage = Path(tmp)
+                people, accounts, volume = self.tool.make_people(stage, self.tool.make_roster(stage))
+                posts = self.tool.make_posts(stage, people, accounts, volume, [{"file": "p.webp"}])
+                self.assertTrue(all(stage in path.parents for path in opened))   # no research data is read
+            return {p["name"] for p in people}, volume, [r["posted_at"] for r in posts["sample-taipei-1"]]
+        first, again, other = build("a"), build("a"), build("b")
+        self.assertEqual(first, again)
+        for one, two in zip(first, other):
+            self.assertNotEqual(one, two)
+        self.assertGreater(first[1]["sample-taipei-1"], first[1]["sample-lienchiang-1"])
 
     def test_output_inside_the_checkout_is_refused(self):
         root = Path(__file__).resolve().parents[1]
@@ -226,6 +235,25 @@ class SmallSampleTests(unittest.TestCase):
     def test_equal_printed_percentages_share_a_colour(self):
         from render import spectrum
         self.assertEqual(spectrum.seq_step(0.0999), spectrum.seq_step(0.1001))
+
+
+class ComparisonSearchTests(unittest.TestCase):
+    def test_words_are_searchable_only_in_the_cell_of_who_said_them(self):
+        people = [{"id": "a", "name": "甲", "number": 1, "party": "無"}, {"id": "b", "name": "乙", "number": 2, "party": "無"}]
+        claims = {"c": {"id": "c", "sourceId": "s", "assertionType": "政策承諾", "quote": "擴大租金補助", "subtopic": "租金", "sourceHeading": "", "summary": "", "conditions": ""}}
+        question = {"id": "q", "title": "居住", "rows": [{"candidateId": "b", "claimIds": ["c"], "summary": "擴大租金補助。", "verified": True}]}
+        facet = {"id": "f", "title": "居住支持", "questionIds": ["q"], "rows": [{"candidateId": "b", "highlights": [{"text": "擴大租金補助", "claimIds": ["c"]}]}]}
+        counts = comparison.Counter({"a": 1, "b": 1})
+        with mock.patch.object(comparison, "evidence", return_value=""):
+            pages = [comparison.render_question(question, people, claims, {"s": {}}, counts),
+                     comparison.render_facet(facet, {"q": question}, people, claims, {"s": {}}, counts, "住宅")]
+        for html in pages:
+            row = re.search(r'<tr class="comparison-question[^>]*>', html).group(0)
+            self.assertIn("居住", row)
+            self.assertNotIn("租金補助", row)
+            self.assertNotIn("data-search", re.search(r'<td[^>]*data-candidate="a"[^>]*>', html).group(0))
+            cell = re.search(r'<td[^>]*data-candidate="b"[^>]*>', html).group(0)
+            self.assertRegex(cell, r'data-search="乙 [^"]*租金補助')
 
 
 class ClientContractTests(unittest.TestCase):
