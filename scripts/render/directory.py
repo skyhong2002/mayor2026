@@ -270,6 +270,15 @@ def _feed_cand(c: dict[str, Any]) -> str:
 
 
 def render_feeds(data) -> None:
+    archived = (S.read_json("api/pipeline-runtime.json", {}) or {}).get("status") == "archived"
+    intro = (
+        "本站已封存，RSS 與 JSON 不再更新。候選人 RSS 最多收錄 50 則，全站最多 100 則。"
+        "網址中的查詢參數會被忽略，請下載後自行篩選。" if archived else
+        "把 RSS 網址貼進 Feedly、Inoreader、NetNewsWire 等閱讀器，就能追蹤候選人的新發文。"
+        "候選人 RSS 預設收錄最新 50 則，全站 RSS 為 100 則；在網址加上 ?limit=100 可指定筆數，亦可用 offset 跳過貼文。例如 /feeds/shen-poyang.xml?limit=100。完整紀錄亦可使用 JSON API。"
+    )
+    election_note = ("封存前各縣市、各類選舉的候選人名單與號次更新紀錄" if archived else
+                     "各縣市、各類選舉的候選人名單與號次匯入或更新時發布")
     site_feed = (
         '<div class="grid-2">'
         '<div class="card sub-card"><div class="sub-card-head">'
@@ -286,7 +295,7 @@ def render_feeds(data) -> None:
         f'<a class="btn btn-sm" href="/feeds/updates.json">{S.icon("json")}開啟 JSON</a></div>'
         '<div class="card sub-card"><div class="sub-card-head">'
         f'<span class="sub-card-icon">{S.icon("ballot")}</span><div><p class="card-title">2026 候選人名單更新 RSS</p>'
-        '<p class="card-meta">各縣市、各類選舉的候選人名單與號次匯入或更新時發布</p></div></div>'
+        f'<p class="card-meta">{election_note}</p></div></div>'
         '<div class="sub-url"><code class="mono">/feeds/elections-2026.xml</code>'
         f'{_copy_btn("/feeds/elections-2026.xml", "候選人名單 RSS ")}</div>'
         f'<a class="btn btn-sm" href="/feeds/elections-2026.xml">{S.icon("rss")}開啟 RSS</a></div>'
@@ -312,8 +321,7 @@ def render_feeds(data) -> None:
     body = (
         S.page_head(
             "訂閱與資料下載",
-            "把 RSS 網址貼進 Feedly、Inoreader、NetNewsWire 等閱讀器，就能追蹤候選人的新發文。"
-            "候選人 RSS 預設收錄最新 50 則，全站 RSS 為 100 則；在網址加上 ?limit=100 可指定筆數，亦可用 offset 跳過貼文。例如 /feeds/shen-poyang.xml?limit=100。完整紀錄亦可使用 JSON API。",
+            intro,
             f'<a class="btn btn-sm" href="/about/#license">{S.icon("about")}授權說明</a>',
         )
         + f'<section class="section-first" aria-labelledby="h-site"><div class="section-head"><h2 id="h-site">全站</h2></div>{site_feed}</section>'
@@ -321,7 +329,8 @@ def render_feeds(data) -> None:
         + '<span class="small muted">依城市分組・<code class="mono">/feeds/&lt;id&gt;.xml</code> 與 <code class="mono">.json</code></span></div>'
         + f'<div class="grid-2 sub-cities">{"".join(city_cards)}</div></section>'
         + '<section class="section" aria-labelledby="h-api"><div class="section-head"><h2 id="h-api">JSON API</h2></div>'
-        + '<p class="small muted api-lede">靜態 JSON，無需金鑰，可直接下載；每次資料更新時重新產生。'
+        + '<p class="small muted api-lede">靜態 JSON，無需金鑰，可直接下載'
+        + ("。" if archived else "；每次資料更新時重新產生。")
         + '<code class="mono">&lt;id&gt;</code> 為候選人 ID，可在 <a href="/api/candidates.json">candidates.json</a> 查到，範例連結以第一位候選人示範。</p>'
         + '<div class="table-wrap"><table class="table api-table"><caption class="sr-only">JSON API 端點</caption>'
         + '<thead><tr><th scope="col">端點</th><th scope="col">內容</th><th scope="col"><span class="sr-only">複製</span></th></tr></thead>'
@@ -341,6 +350,8 @@ def render_feeds(data) -> None:
 # ---------------------------------------------------------------------------
 
 def render_about(data) -> None:
+    archived = (S.read_json("api/pipeline-runtime.json", {}) or {}).get("status") == "archived"
+    download_note = "。封存檔案請下載後自行篩選。" if archived else "（可用 <code>limit</code> 等參數指定數量與篩選）。"
     shutil.rmtree(S.SITE_ROOT / "about", ignore_errors=True)
     n_cand = len(data.candidates)
     n_acct = sum(len(s.get("accounts") or []) for s in data.sources)
@@ -367,7 +378,8 @@ def render_about(data) -> None:
          "平台包括 Facebook、Instagram、Threads、YouTube、X、競選官網與 Podcast；LINE 與 TikTok 沒有可穩定讀取的公開時間軸，只列出連結。"
          '每個帳號都標示驗證等級，完整清單見<a href="/source/">候選人目錄</a>。</p>'),
         ("method", "資料怎麼來",
-         "<p>系統每天定時讀取公開內容：Instagram、Threads、X 透過 RSSHub，Facebook 透過 Apify，"
+         ('<p>封存前，' if archived else '<p>') +
+         "系統每天定時讀取公開內容：Instagram、Threads、X 透過 RSSHub，Facebook 透過 Apify，"
          "YouTube 使用 yt-dlp，競選官網則逐站撰寫讀取程式。只讀公開內容，不使用私人資料。"
          '各來源的最新狀態見<a href="/status/">資料狀態</a>。</p>'),
         ("ai", "AI 分類與限制",
@@ -383,7 +395,8 @@ def render_about(data) -> None:
          "<p>候選人頁的「已收錄」是全部已分類貼文；議題光譜不含「生活」類；政見比較只算 2026 年起到該頁標示日期為止的貼文，"
          "且同一內容發在多個平台只算一次。三者範圍不同，所以同一位候選人的數字不會一樣。</p>"),
         ("archive", "刪文也會保留",
-         "<p>刪文本身也是值得留存的紀錄。原始資料只增不改，已收錄的貼文不會因原文刪除而消失；圖片的本地副本則會定期清除。</p>"),
+         "<p>刪文本身也是值得留存的紀錄。原始資料只增不改，已收錄的貼文不會因原文刪除而消失；"
+         + ("部分圖片的本地副本可能已清除。</p>" if archived else "圖片的本地副本則會定期清除。</p>")),
         ("neutrality", "中立做法",
          "<p>列出候選人時，預設順序在「最新更新」與「貼文數」之間隨機選擇；介面主色不使用任何政黨代表色，政黨色只用於頭像外框等小面積標示。</p>"),
         ("disclaimer", "非官方聲明",
@@ -400,7 +413,7 @@ def render_about(data) -> None:
          f'<a href="https://observe.tw/"{ext}>observe.tw</a>。</p>'),
         ("contact", "聯絡與原始碼",
          f'<p>原始碼、問題回報與開發紀錄都在 <a href="{S.GITHUB_URL}"{ext}>GitHub</a>。'
-         '想自行分析資料，可使用<a href="/feeds/">RSS</a> 與<a href="/api/">開放資料 API</a>（可用 <code>limit</code> 等參數指定數量與篩選）。</p>'),
+         f'想自行分析資料，可使用<a href="/feeds/">RSS</a> 與<a href="/api/">開放資料 API</a>{download_note}</p>'),
     ]
     toc = "".join(f'<a class="about-toc-link" href="#{sid}">{S.esc(title)}</a>' for sid, title, _ in sections)
     prose = "".join(f'<section id="{sid}" class="about-sec"><h2>{S.esc(title)}</h2>{html}</section>'
