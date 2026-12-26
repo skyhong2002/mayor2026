@@ -80,7 +80,9 @@
 | `bluesky-profile` | https://bsky.app/profile/bsky.app | 候選人時間軸 |
 | `bluesky-search` | https://bsky.app/search?q=taipei | 搜尋 |
 
-## 重現
+## 重現（歷史紀錄）
+
+以下為舊版工具的用法。目前請依[合成資料建置步驟](ux-2026-12-coverage.md#重建示意網站)操作。
 
 ```bash
 R=/tmp/mayor-review T=docs/design-review/tools

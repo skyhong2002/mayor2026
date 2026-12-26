@@ -173,7 +173,8 @@ def _section(sid: str, title: str, inner: str, note: str = "") -> str:
 # headline + overview
 # ---------------------------------------------------------------------------
 
-PLATFORM_COMPONENTS = {"instagram-threads", "facebook-apify", "youtube", "official-site", "source-health"}
+PLATFORM_COMPONENTS = {"instagram": "instagram-threads", "threads": "instagram-threads",
+                       "x": "instagram-threads", "youtube": "youtube", "website": "official-site"}
 
 
 def _issue_summary(status: Dict[str, Any]) -> str:
@@ -182,6 +183,7 @@ def _issue_summary(status: Dict[str, Any]) -> str:
     bad = {str(c.get("id")): str(c.get("name") or "") for c in status.get("components") or []
            if c.get("status") in ("down", "degraded", "blocked")}
     platforms = []
+    explained = {"pipeline"}
     for row in (status.get("watchSources") or {}).get("platformRows") or []:
         label = S.PLATFORM_LABELS.get(str(row.get("platform")), str(row.get("platform")))
         errors = int(row.get("currentErrors") or 0)
@@ -189,12 +191,15 @@ def _issue_summary(status: Dict[str, Any]) -> str:
             platforms.append(f"{label} {errors} 個帳號抓取失敗")
         elif row.get("status") in ("down", "degraded", "blocked"):
             platforms.append(f"{label} 有帳號逾期或暫停")
-    # Platform components repeat the rows above; keep them only when no row explains the problem.
-    services = [name for cid, name in bad.items() if cid != "pipeline" and (cid not in PLATFORM_COMPONENTS or not platforms)]
-    # Facebook's budget state is not visible per account.
+        else:
+            continue
+        explained.add("source-health")
+        explained.add(PLATFORM_COMPONENTS.get(row.get("platform"), "source-health"))
+    # Apify configuration and budget failures are independent of individual account errors.
     facebook = next((c for c in status.get("components") or [] if c.get("id") == "facebook-apify" and c.get("status") == "blocked"), None)
-    if facebook and platforms:
-        services.append("Facebook 抓取額度已用完")
+    if facebook:
+        bad["facebook-apify"] = "Facebook 抓取額度已用完"
+    services = [name for cid, name in bad.items() if cid not in explained]
     if not bad and not platforms:
         return ""
     lead = "主排程或資料輸出異常，內容可能不是最新" if "pipeline" in bad else "資料有正常更新"

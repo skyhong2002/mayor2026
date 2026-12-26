@@ -24,6 +24,22 @@
 
 本站沒有登入，也沒有後台角色。
 
+## 重建示意網站
+
+使用已安裝 Pillow 的 Python 3，從專案根目錄執行。前後版共用同一批合成資料，每次重跑產生器都會更換人物與數量。
+
+```bash
+R=$(mktemp -d)
+T=docs/design-review/tools
+mkdir "$R/base"
+git archive 39adeee8 | tar -x -C "$R/base"
+python3 "$T/make_fixture.py" . "$R/fixture"
+for state in full empty; do
+  python3 "$T/build_snapshot.py" "$R/base" "$R/before-$state" --fixture "$R/fixture/$state"
+  python3 "$T/build_snapshot.py" . "$R/after-$state" --fixture "$R/fixture/$state"
+done
+```
+
 ## 驗證
 
 - 242 項離線測試，Python 3.9 與新版皆通過；全部頁面 JavaScript 語法檢查通過。

@@ -93,7 +93,6 @@
     var busy = false;
     var auto = false;        // IntersectionObserver kicks in after the first manual 載入更多
     var state = { platform: "", intent: "", q: "", topics: [] };
-    var byIdReady = MO.loadCandidates();
 
     function filtered() {
       return !!(state.platform || state.intent || state.q || state.topics.length);
@@ -185,12 +184,11 @@
       // Controls already show the new filter, so it must be applied once the current load ends.
       if (busy) { queued = task; return Promise.resolve(); }
       busy = true;
-      // A failed candidates.json request must not poison every retry: ask again after a rejection.
-      byIdReady = byIdReady.catch(function () { return MO.loadCandidates(); });
       lastTask = task;
       if (more) { more.disabled = true; more.setAttribute("aria-busy", "true"); }
       var slow = setTimeout(function () { showStatus("loading"); }, 250);
-      return Promise.all([byIdReady, task()]).then(function () {
+      // Finish metadata first so a failed request cannot leave a page load racing the retry.
+      return (MO._byId ? Promise.resolve() : MO.loadCandidates()).then(task).then(function () {
         failed = false;
         showStatus(null);
       }, function () {
@@ -211,8 +209,6 @@
       return run(function () {
         limit = shown + STEP;
         return ensure(filtered() ? Infinity : limit).then(function () {
-          return byIdReady;
-        }).then(function () {
           var l = list();
           append(l, shown, limit);
           shown = Math.min(limit, l.length);
@@ -224,8 +220,6 @@
       syncURL();
       return run(function () {
         return ensure(filtered() ? Infinity : STEP).then(function () {
-          return byIdReady;
-        }).then(function () {
           var l = list();
           feed.innerHTML = "";
           shown = 0;

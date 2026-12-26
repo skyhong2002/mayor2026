@@ -331,19 +331,25 @@
     if (best) best.setAttribute("aria-current", "page");
   }
 
+  // Match the original text: lowercasing can expand a character and shift DOM offsets.
+  function searchPattern(term) {
+    return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  }
+
   /* Marks search terms without touching the DOM (CSS Custom Highlight API); older browsers just skip it. */
   function highlight(rootEl, terms) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
     CSS.highlights.delete("mo-hit");
-    terms = (terms || []).filter(Boolean);
+    terms = (terms || []).filter(Boolean).map(searchPattern);
     if (!rootEl || !terms.length) return;
     var ranges = [], walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT), node;
     while ((node = walker.nextNode()) && ranges.length < 2000) {
-      var text = node.data.toLowerCase();
-      terms.forEach(function (term) {
-        for (var at = text.indexOf(term); at !== -1; at = text.indexOf(term, at + term.length)) {
+      terms.forEach(function (pattern) {
+        pattern.lastIndex = 0;
+        var match;
+        while (ranges.length < 2000 && (match = pattern.exec(node.data))) {
           var range = doc.createRange();
-          range.setStart(node, at); range.setEnd(node, at + term.length);
+          range.setStart(node, match.index); range.setEnd(node, pattern.lastIndex);
           ranges.push(range);
         }
       });
@@ -352,6 +358,7 @@
   }
 
   var MO = window.MO = {
+    searchPattern: searchPattern,
     highlight: highlight,
     centerPressed: centerPressed,
     theme: theme,

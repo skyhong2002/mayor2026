@@ -51,6 +51,9 @@
 
   function updateColumns() {
     const shown = new Set(filters.filter(f => f.checked).map(f => f.dataset.candidateFilter));
+    setView(preferredView || (shown.size > 2 ? 'stack' : 'side'));
+    // On phones the column headers are clipped. Feed links live in the picker instead.
+    scroller.querySelectorAll('thead a').forEach(a => { a.tabIndex = mobile.matches ? -1 : 0; });
     columns.forEach(c => { c.hidden = !shown.has(c.dataset.candidate); });
     document.querySelectorAll('[data-table-span]').forEach(c => { c.colSpan = shown.size + (mobile.matches ? 0 : 1); });
     document.getElementById('selected-candidate-count').textContent = `${shown.size} / ${filters.length}`;
@@ -195,18 +198,18 @@
   // Phones: two half-width columns to compare, or one full-width block per person to read.
   const viewSeg = document.querySelector('.view-seg');
   const viewButtons = Array.from(document.querySelectorAll('[data-compare-view]'));
-  const setView = (view, store) => {
+  let preferredView;
+  const setView = view => {
     app.classList.toggle('is-stacked', view === 'stack');
     viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.compareView === view)));
-    if (store) try { localStorage.setItem('moCompareView', view); } catch { /* private mode */ }
   };
   if (viewSeg) {
-    let storedView = null;
-    try { storedView = localStorage.getItem('moCompareView'); } catch { /* private mode */ }
-    setView(storedView || (filters.filter(f => f.checked).length > 2 ? 'stack' : 'side'));
+    try { preferredView = localStorage.getItem('moCompareView'); } catch { /* private mode */ }
     viewSeg.hidden = false;
     viewButtons.forEach(b => b.addEventListener('click', () => {
-      setView(b.dataset.compareView, true);
+      preferredView = b.dataset.compareView;
+      setView(preferredView);
+      try { localStorage.setItem('moCompareView', preferredView); } catch { /* private mode */ }
       scroller.scrollLeft = 0;
       if (stickyHeadInner) stickyHeadInner.style.transform = 'translateX(0)';
       resetScroll();
@@ -288,7 +291,8 @@
   window.addEventListener('hashchange', revealHash);
   updateColumns();
   update(false);
-  if (location.hash) revealHash();
+  // Reloading the reader must not replace its history entry with a topic filter.
+  if (location.hash) revealHash(!!history.state?.evidence);
 
   // Keep the current issue visible while a long policy row is being read.
   updateStickyContext();

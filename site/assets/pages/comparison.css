@@ -25,6 +25,7 @@
 .candidate-menu label{display:flex;align-items:center;gap:10px;padding:9px;font-size:.875rem;cursor:pointer}
 .candidate-menu label small{margin-left:auto;font-size:.875rem;color:var(--color-text-muted)}
 .candidate-menu input,.table-status input{accent-color:var(--color-action-primary)}
+.picker-feed{display:none}
 .search-control{margin-left:auto;max-width:310px;flex:1}
 .search-control input{width:100%;min-width:100px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-pill);padding:10px 13px;font:inherit;font-size:.875rem;background:var(--color-surface);color:var(--color-text-primary)}
 .text-button{border:0;background:none;font:inherit;font-size:.875rem;color:var(--color-text-brand);padding:5px;cursor:pointer}
@@ -154,6 +155,10 @@ body.comparison-detail .nav-item .icon{width:21px;height:21px}
 .comparison-detail .snapshot-line{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .comparison-detail .comparison-toolbar{padding:10px 0 8px;gap:8px}
 .comparison-detail .candidate-menu label{min-height:44px}
+.candidate-menu:not(.topic-menu) fieldset{width:min(300px,calc(100vw - 32px));max-height:58dvh;overflow:auto}
+.picker-row{display:flex;align-items:center}
+.picker-row label{flex:1}
+.picker-feed{display:grid;place-items:center;min-width:44px;min-height:44px;text-decoration:underline}
 .comparison-detail .all-races-link{min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
 .comparison-detail .candidate-menu>summary{min-height:44px;padding:8px 10px}
 .comparison-detail .topic-menu>summary{min-height:44px}

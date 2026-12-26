@@ -188,19 +188,20 @@
 
   /* A result whose match is cut off by the preview opens in full, so the match is always visible. */
   function revealHits(terms) {
+    var patterns = terms.map(MO.searchPattern);
     qsa(".feed-post:not([data-checked])", results).forEach(function (card) {
       card.setAttribute("data-checked", "");
       var box = card.querySelector(".feed-text"), toggle = card.querySelector(".feed-text-toggle");
       if (!box || !toggle || toggle.hidden) return;
       var limit = box.getBoundingClientRect().bottom, seen = false, found = false, walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), node;
       while (!seen && (node = walker.nextNode())) {
-        var text = node.data.toLowerCase();
-        for (var i = 0; i < terms.length && !seen; i++) {
-          var at = text.indexOf(terms[i]);
-          if (at === -1) continue;
+        for (var i = 0; i < patterns.length && !seen; i++) {
+          patterns[i].lastIndex = 0;
+          var match = patterns[i].exec(node.data);
+          if (!match) continue;
           found = true;
           var range = document.createRange();
-          range.setStart(node, at); range.setEnd(node, at + terms[i].length);
+          range.setStart(node, match.index); range.setEnd(node, patterns[i].lastIndex);
           if (range.getBoundingClientRect().bottom <= limit + 1) seen = true;
         }
       }

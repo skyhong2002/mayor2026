@@ -257,6 +257,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
                               f'<tr class="topic-divider"><th colspan="{selected_count + 1}" data-table-span><h2>{S.esc(title)}</h2><span>{len(items)} 個比較項目</span></th></tr>'
                               + empty + rendered + '</tbody>')
     candidate_headers = []
+    candidate_controls = []
     for c in candidates:
         count = source_counts[c["id"]]
         policy_count = count - post_counts[c["id"]]
@@ -272,6 +273,14 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
             state = '號次待公告 · ' + state
         shown_name = (f'<a href="/{city}/{S.esc(c["id"])}/" title="看{S.esc(c["name"])}的全部貼文">{S.esc(c["name"])}</a>'
                       if c["id"] in tracked else S.esc(c["name"]))
+        feed_link = (f'<a class="picker-feed" href="/{city}/{S.esc(c["id"])}/" aria-label="看{S.esc(c["name"])}的貼文">貼文</a>'
+                     if c["id"] in tracked else "")
+        checked = ' checked' if c['id'] in listed else ''
+        missing = '' if count else '<small>尚無來源</small>'
+        candidate_controls.append(
+            f'<div class="picker-row"><label><input type="checkbox" data-candidate-filter="{c["id"]}"{checked}>'
+            f'<span>{c["number"] if c["number"] is not None else "號次待公告"} {S.esc(c["name"])}</span>'
+            f'{missing}</label>{feed_link}</div>')
         candidate_headers.append(f'<th scope="col" id="candidate-{c["id"]}" data-candidate="{c["id"]}"{hidden}>'
                                  f'<div class="candidate-photo" data-party="{S.party_slug(c["party"])}">{portrait}{ballot}</div><strong>{shown_name}</strong>'
                                  f'<span class="candidate-party">{S.esc(c["party"])}</span><small>{state}</small></th>')
@@ -294,7 +303,6 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
     failures = data.get("policyFailures", [])
     if failures:
         raise ValueError("cannot call all policy pages complete with fetch failures")
-    candidate_controls = "".join(f'<label><input type="checkbox" data-candidate-filter="{c["id"]}"' + (' checked' if c['id'] in listed else '') + f'><span>{c["number"] if c["number"] is not None else "號次待公告"} {S.esc(c["name"])}</span>' + ('' if source_counts[c['id']] else '<small>尚無來源</small>') + '</label>' for c in candidates)
     candidate_cols = ''.join(f'<col data-candidate="{c["id"]}"' + ('' if c['id'] in listed else ' hidden') + '>' for c in candidates)
     roster = "" if review else S.mayor_roster_path(city)
     roster_link = f'<a href="{roster}" class="all-races-link">號次與公告名單</a>' if roster else ""
@@ -310,7 +318,7 @@ def render_review(data: dict, out: Path, *, review: bool = True, compact: dict |
       <p class="provenance-line"><strong>表中重點是 AI 摘要，不是候選人原話。</strong><span class="prov-more">內容整理自公開貼文與官網文字，並由 AI 對照引文檢核一次，仍可能有誤；展開「細項與原文」可看逐字引文與來源。</span><a href="/about/#comparison">整理方式</a></p>{coverage}</header>
       <div class="comparison-toolbar">
         <details class="candidate-menu topic-menu"><summary><span id="selected-topic-label">所有議題</span></summary><fieldset><legend class="sr-only">選擇要比較的議題，可複選</legend><div class="topic-menu-heading"><strong>選擇議題 · 可複選</strong><button type="button" id="all-topics" class="text-button">顯示全部</button></div>{''.join(topic_options)}</fieldset></details>
-        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend><p class="menu-note">依收錄貼文數由多到少排列，同數依號次；順序不代表立場。</p>{candidate_controls}</fieldset></details>
+        <details class="candidate-menu"><summary>比較對象 <span id="selected-candidate-count">{selected_count} / {len(candidates)}</span></summary><fieldset><legend class="sr-only">選擇比較對象</legend><p class="menu-note">依收錄貼文數由多到少排列，同數依號次；順序不代表立場。</p>{''.join(candidate_controls)}</fieldset></details>
         <label class="search-control" for="comparison-search"><span class="sr-only">搜尋議題或原文</span><input id="comparison-search" type="search" placeholder="搜尋議題或原文" autocomplete="off"></label>
         <button type="button" id="clear-search" class="text-button">清除</button>
       </div>

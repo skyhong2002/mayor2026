@@ -88,6 +88,13 @@ class ComparisonCoverageTests(unittest.TestCase):
         self.assertEqual(comparison.listed_ids(candidates, comparison.Counter()), {"a", "b"})
         self.assertEqual(comparison.listed_ids(candidates, comparison.Counter({"b": 1})), {"b"})
 
+    def test_phone_picker_links_only_to_tracked_feeds(self):
+        html, _ = self.render(fixture(), review=False, tracked={"c1"})
+        picker = html.split('id="selected-candidate-count"', 1)[1].split("</fieldset>", 1)[0]
+        self.assertIn('href="/taipei/c1/"', picker)
+        self.assertNotIn('href="/taipei/c2/"', picker)
+        self.assertTrue(all("<a " not in label for label in re.findall(r"<label>(.*?)</label>", picker)))
+
     def test_map_labels_are_painted_above_every_region(self):
         with tempfile.TemporaryDirectory() as tmp:
             comparison.render_hub([], Path(tmp))
@@ -126,6 +133,12 @@ class StatusSummaryTests(unittest.TestCase):
         self.assertIn("RSSHub 服務", text)
         self.assertIn("Threads 有帳號逾期或暫停", text)
         self.assertEqual(self.summary([{"id": "pipeline", "name": "x", "status": "ok"}]), "")
+
+    def test_account_error_does_not_mask_an_independent_service_failure(self):
+        text = self.summary([{"id": "facebook-apify", "name": "Facebook Apify", "status": "degraded"}],
+                            [{"platform": "instagram", "currentErrors": 1, "status": "degraded"}])
+        self.assertIn("Facebook Apify", text)
+        self.assertIn("Instagram 1 個帳號抓取失敗", text)
 
 
 class BallotNumberTests(unittest.TestCase):
