@@ -82,6 +82,17 @@
     return p.m + "/" + p.d;
   }
 
+  function updateSnapshotAge() {
+    var notice = qs("[data-snapshot-at]");
+    if (!notice) return;
+    var hours = (Date.now() - Date.parse(notice.dataset.snapshotAt)) / 3600000;
+    notice.hidden = hours <= 8;
+    if (!notice.hidden) {
+      var text = "資料過期，距離快照已過 " + Math.floor(hours) + " 小時。";
+      if (notice.textContent !== text) notice.textContent = text;
+    }
+  }
+
   function applyRel(rootEl) {
     qsa("time[data-rel][datetime]", rootEl).forEach(function (el) {
       var iso = el.getAttribute("datetime");
@@ -427,7 +438,9 @@
     markNav();
     syncThemeSeg();
     bindPostBehaviors(doc);
-    setInterval(function () { applyRel(doc); }, 60000);
+    updateSnapshotAge();
+    window.addEventListener("pageshow", updateSnapshotAge);
+    setInterval(function () { applyRel(doc); updateSnapshotAge(); }, 60000);
     if (window.matchMedia) {
       var mq = matchMedia("(prefers-color-scheme: dark)");
       var fire = function () { if (theme.get() === "system") doc.dispatchEvent(new CustomEvent("mo:theme", { detail: { theme: "system", resolved: theme.resolved() } })); };

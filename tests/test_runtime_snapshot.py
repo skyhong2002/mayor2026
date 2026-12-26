@@ -279,6 +279,23 @@ class RuntimeSnapshotTests(unittest.TestCase):
         for label in ("靜態快照", "不是即時監控", "generatedAt", "8 小時", "不能只依快照"):
             self.assertIn(label,html)
 
+    def test_status_distinguishes_archived_from_delayed(self):
+        status = {"generatedAt": "2026-11-30T12:02:48+08:00", "overall": {"status": "ok"}}
+        active = status_page._headline(status)
+        self.assertIn('data-snapshot-at="2026-11-30T12:02:48+08:00"', active)
+        self.assertIn("快照產生時", active)
+        archived = status_page._headline(status, {"status": "archived", "archivedAt": "2026-11-30T12:03:08+08:00"})
+        self.assertIn("已封存", archived)
+        self.assertIn("2026/11/30 12:03", archived)
+        self.assertNotIn("data-snapshot-at", archived)
+        self.assertNotIn("主排程每", archived)
+
+    def test_missing_schedule_is_not_a_promise_of_another_run(self):
+        row = status_page._source_row({"fetchable": True}, mock.Mock(by_id={}), {}, 0)
+        self.assertIn('data-label="快照時的排程"', row)
+        self.assertIn('class="muted">未記錄', row)
+        self.assertNotIn("下一輪排程", row)
+
     def test_fixture_guard_blocks_children_network_and_dotenv(self):
         with self.assertRaises(PermissionError):
             subprocess.run([sys.executable,'-c','raise RuntimeError("must not start")'])
