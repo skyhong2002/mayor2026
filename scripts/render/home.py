@@ -61,25 +61,26 @@ def write_bundles(data, by_city: Dict[str, List[Dict[str, Any]]]) -> None:
 # Story strip
 # ---------------------------------------------------------------------------
 
-def story_strip(data) -> str:
-    ref = data.generated_at
+def story_strip(data, ref) -> str:
     ordered = sorted(data.candidates, key=lambda c: S.epoch(c.get("latestPostAt")), reverse=True)
     items_by_city: Dict[str, List[str]] = {city: [] for city in active_cities(data)}
     for c in ordered:
         recent = 0
         for p in data.posts_for(c["id"]):  # newest first
             stamp = S.parse_ts(p.get("postedAt"))
-            if stamp is None:
+            if ref is None:
+                break
+            if stamp is None or stamp > ref:
                 continue
             if ref - stamp > BADGE_WINDOW:
                 break
             recent += 1
         # Worded, below the name: a bare number on a portrait reads as a ballot number on an election site.
-        fresh = f'<span class="story-new" aria-hidden="true">{recent} 則新</span>' if recent else ""
+        fresh = f'<span class="story-new" aria-hidden="true">{recent} 則</span>' if recent else ""
         src = S.asset_abs(c.get("avatarUrl"))
         img = (f'<img src="{S.esc(src)}" alt="" width="58" height="58" loading="lazy" decoding="async">' if src
                else f'<span class="avatar-initial" aria-hidden="true">{S.esc(c["name"][:1])}</span>')
-        label = f'{c["name"]}（{S.city_label(c.get("city"))}）' + (f"，近 48 小時 {recent} 則" if recent else "")
+        label = f'{c["name"]}（{S.city_label(c.get("city"))}）' + (f"，快照前 48 小時 {recent} 則" if recent else "")
         items_by_city.setdefault(c.get("city"), []).append(
             f'<a class="story-item" href="/?candidate={S.esc(c["id"])}" data-candidate="{S.esc(c["id"])}" '
             f'data-party="{S.party_slug(c.get("party"))}" aria-label="{S.esc(label)}" title="{S.esc(label)}">'
@@ -91,8 +92,8 @@ def story_strip(data) -> str:
         f'<a class="story-city chip-city" data-city="{city}" href="/?city={city}">{S.esc(S.city_label(city))}</a>'
         f'<div class="story-items">{"".join(items)}</div></div>'
         for city, items in items_by_city.items() if items)
-    legend = '<p class="story-legend">「則新」＝近 48 小時發文數</p>'
-    return (f'<nav class="story-strip" aria-label="候選人（依城市分組，數字為近 48 小時貼文數）">{groups}{legend}</nav>')
+    legend = '<p class="story-legend">姓名下方為快照前 48 小時的發文數</p>' if ref else ""
+    return legend + f'<nav class="story-strip" aria-label="候選人（依城市分組）">{groups}</nav>'
 
 
 # ---------------------------------------------------------------------------
@@ -183,13 +184,17 @@ def render(data) -> None:
             by_city[city].append(p)
     write_bundles(data, by_city)
 
-    snap = S.fmt_time_tpe(data.generated_at.isoformat(), True)
+    generated = S.parse_ts((data.status or {}).get("generatedAt"))
+    snap = S.fmt_time_tpe(generated, True)
+    snapshot_time = (
+        f'<time datetime="{generated.isoformat()}">'
+        f'<span class="snap-year">{S.esc(snap.split("/", 1)[0])}/</span>{S.esc(snap.split("/", 1)[-1])}'
+        '<span class="snap-tz">（GMT+8）</span><span class="snap-tz-short"> GMT+8</span></time>'
+    ) if generated else "時間未記錄"
     head = (
         '<header class="home-head"><div class="home-title"><h1>縣市長候選人官方發文</h1>'
         # Below 1700px one short line: 快照 11/11 06:02・非官方・AI 分類 關於.
-        f'<p class="snapshot"><span class="snap-label">資料</span>快照 <time datetime="{S.esc(data.generated_at.isoformat())}">'
-        f'<span class="snap-year">{S.esc(snap.split("/", 1)[0])}/</span>{S.esc(snap.split("/", 1)[-1])}'
-        '<span class="snap-tz">（GMT+8）</span><span class="snap-tz-short"> GMT+8</span></time>'
+        f'<p class="snapshot"><span class="snap-label">資料</span>快照 {snapshot_time}'
         '<span class="snap-long">・非官方觀測站，貼文皆連回原文；議題與動機為 AI 分類，僅供參考。</span>'
         '<span class="snap-short"><span class="snap-dot">・</span>非官方・AI 分類僅供參考</span>'
         '<a href="/about/">關於本站</a></p>'
@@ -199,10 +204,11 @@ def render(data) -> None:
     )
     controls = city_seg(data) + '<div class="notice deck-banner" data-tone="info" hidden></div>'
     body = (
-        head + story_strip(data)
+        head + S.snapshot_notice(generated, S.read_json("api/pipeline-runtime.json", {}) or {})
+        + story_strip(data, generated)
         # Nothing collected at all is a site problem: say so once instead of blaming every city.
         + ("" if data.all_posts() else S.render_empty(
-            "目前沒有可以顯示的貼文", "資料可能正在重建，不代表候選人沒有發文。仍可查詢候選人名單與號次，或比較政見。",
+            "目前沒有可以顯示的貼文", "快照未收錄貼文，不代表候選人沒有發文。仍可查詢候選人名單與號次，或比較政見。",
             '<a class="btn btn-sm" href="/status/">查看資料狀態</a><a class="btn btn-sm" href="/elections/">查候選人號次</a>')
            + '<div hidden>')
         + controls + deck(data, by_city)

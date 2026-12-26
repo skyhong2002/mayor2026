@@ -343,7 +343,7 @@
     // URL-filtered views state the conditions once in the banner; columns get a one-line note.
     if (filtered && state.transient) return '<p class="col-empty-line">這一欄最新 ' + (boot.bundle || 400) + " 則貼文中沒有符合的。</p>";
     return '<div class="empty"><p class="empty-title">' + (filtered ? "沒有符合篩選條件的貼文" : "這一欄尚無貼文") + "</p>" +
-      '<p class="empty-body">' + (filtered ? "篩選只涵蓋這一欄最新 " + (boot.bundle || 400) + " 則貼文。試著移除部分條件，或改用全站搜尋。" : "候選人發文後會出現在這裡。") + "</p>" +
+      '<p class="empty-body">' + (filtered ? "篩選只涵蓋這一欄最新 " + (boot.bundle || 400) + " 則貼文。試著移除部分條件，或改用全站搜尋。" : "快照未收錄這個來源的貼文。") + "</p>" +
       (filtered ? '<button class="btn btn-sm" type="button" data-act="clear">清除篩選</button>' : "") + "</div>";
   }
   function endHTML(el, s) {

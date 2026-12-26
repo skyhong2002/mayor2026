@@ -7,15 +7,9 @@
 .story-city { align-self: flex-start; min-height: 24px; font-size: var(--text-xs); font-weight: 700; color: var(--color-text-secondary); }
 .story-city:hover { color: var(--color-text-primary); text-decoration: none; }
 .story-items { display: flex; gap: 10px; }
-.story-legend {
-  flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; padding-left: var(--space-3);
-  font-size: var(--text-xs); color: var(--color-text-secondary); white-space: nowrap;
-}
-.story-legend-badge {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: var(--radius-pill); border: 1px solid var(--color-border-subtle); background: var(--color-canvas);
-  font-size: 0.7rem; font-weight: 700; color: var(--color-text-primary);
-}
+.story-legend { flex: none; margin: 6px 0 0; font-size: var(--text-xs); color: var(--color-text-secondary); }
+.page-home .snapshot-notice { flex: none; margin-top: 8px; padding: 6px 12px; }
+.snapshot-notice:not([hidden]) ~ .story-strip .story-new { color: var(--color-text-secondary); }
 .page-home .story-item { border-radius: var(--radius-md); }
 .page-home .story-item:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
@@ -139,7 +133,6 @@
   .home-head .snapshot { font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .snap-year, .snap-tz, .snap-label { display: none; }
   .home-head .snapshot time { padding: 0 6px; }
-  .story-legend { display: none; }
 }
 @media (min-width: 700px) and (max-width: 1399px) {
   .snap-year, .snap-tz, .snap-label { display: none; }

@@ -17,6 +17,7 @@ from render import home
 class HomeData:
     def __init__(self, per_city=75):
         self.generated_at = dt.datetime(2026, 10, 18, tzinfo=dt.timezone.utc)
+        self.status = {"generatedAt": self.generated_at.isoformat()}
         self.candidates = [
             {"id": city + "-fixture", "city": city, "name": home.S.city_label(city) + "測試候選人",
              "party": "", "avatarUrl": "/assets/logo.svg"}

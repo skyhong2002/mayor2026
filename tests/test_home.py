@@ -50,6 +50,28 @@ class HomepageTests(unittest.TestCase):
     def render(self):
         return build_fixture(self.root, self.data).read_text()
 
+    def test_story_counts_are_relative_to_the_snapshot_even_on_an_archive(self):
+        self.data.posts["taipei-fixture"].insert(0, dict(self.data.posts["taipei-fixture"][0],
+                                                         id="future", postedAt="2026-10-18T00:00:01Z"))
+        html = self.render()
+        self.assertIn("臺北測試候選人（臺北），快照前 48 小時 49 則", html)
+        self.assertIn('data-snapshot-at="2026-10-18T00:00:00+00:00"', html)
+        self.assertNotIn("則新", html)
+        self.assertIn("快照前 48 小時", html)
+        self.assertLess(html.index('class="story-legend"'), html.index('class="story-strip"'))
+        (self.root / "api").mkdir()
+        (self.root / "api/pipeline-runtime.json").write_text('{"status":"archived"}')
+        archive = self.render()
+        self.assertIn("已封存", archive)
+        self.assertNotIn("data-snapshot-at", archive)
+
+    def test_missing_status_does_not_substitute_build_time_or_newest_post(self):
+        self.data.status = None
+        html = self.render()
+        self.assertIn("缺少快照時間", html)
+        self.assertNotIn("data-snapshot-at", html)
+        self.assertNotIn("快照前 48 小時", html)
+
     def test_county_mayor_candidates_are_addable_but_not_default_columns(self):
         county = {"id": "yilan-fixture", "city": "yilan", "name": "宜蘭測試候選人", "party": "", "avatarUrl": "/assets/logo.svg"}
         self.data.candidates.append(county)
