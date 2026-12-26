@@ -25,6 +25,8 @@
   var addBtn = addWrap && qs(".feed-col-add", addWrap);
   var addMenu = addWrap && qs(".addcol-menu", addWrap);
   var seg = qs(".deck-seg");
+  var switcher = qs(".deck-switch");
+  var countySel = qs(".deck-county");
   var banner = qs(".deck-banner");
   var strip = qs(".story-strip");
 
@@ -120,7 +122,8 @@
       // Phones keep the merged city column; wide screens show one column per candidate (no duplicates).
       return { cols: cols, city: city, phone: "city:" + city };
     }
-    if (hasF) return { cols: saved.cols.map(function (c) { return spec(c.k, f); }) };
+    // Phones search every county at once instead of whichever column comes first.
+    if (hasF) return { cols: saved.cols.map(function (c) { return spec(c.k, f); }), phone: "all" };
     return null;
   }
 
@@ -150,6 +153,9 @@
       '<div class="col-filters" id="col-' + id + '-f" hidden></div>' +
       '<div class="col-body" tabindex="-1"></div>';
     el._sig = null;
+    // Built here, not server-rendered: adoptSSR would otherwise mark filtered content as unfiltered
+    // and clearing the conditions would leave the old results on screen.
+    el._adopted = true;
     return el;
   }
   function sigOf(f) { return JSON.stringify([f.c, f.p, f.t, f.n, f.q.trim().toLowerCase()]); }
@@ -207,6 +213,7 @@
     syncSeg();
     syncStrip();
     syncBanner();
+    syncNone();
     syncEdges();
   }
 
@@ -358,10 +365,39 @@
       '<p><strong>無法取得貼文</strong>網路可能中斷，或資料正在更新。</p>' +
       '<button class="btn btn-sm" type="button" data-act="retry">重試</button></div>');
   }
+  /* A filtered view where every visible column came back empty gets one answer with next steps. */
+  var none = qs(".deck-none");
+  function syncNone() {
+    if (!none) return;
+    var cols = qsa(".feed-col", deckEl).filter(function (c) {
+      return phoneMQ.matches ? c.classList.contains("is-active") : !c.classList.contains("is-phone-only");
+    });
+    // Only for conditions that came with the address. Once a reader edits a column's own filter,
+    // that column keeps its controls so the condition can be corrected in place.
+    var f = state.transient ? state.urlF : null;
+    var on = !!f && isFiltered(f) && cols.length > 0 && !qs(".col-filters:not([hidden])", deckEl) && cols.every(function (c) {
+      var s = specOf(c);
+      return s && sigOf(s.f) === sigOf(f) && c._list && !c._list.length && !c.classList.contains("is-busy");
+    });
+    deckEl.hidden = on;
+    none.hidden = !on;
+    if (!on) { none.innerHTML = ""; return; }
+    var p = new URLSearchParams();
+    if (f.q.trim()) p.set("q", f.q.trim());
+    if (f.p.length) p.set("platform", f.p.join(","));
+    if (f.n) p.set("intent", f.n);
+    var more = p.toString()
+      ? '<a class="btn btn-sm" href="/search/?' + esc(p.toString()) + '">搜尋全部貼文</a>'
+      : f.t.length ? '<a class="btn btn-sm" href="/spectrum/' + MO.TOPIC_SLUGS[f.t[0]] + '/">看「' + esc(f.t[0]) + "」的全部貼文</a>" : "";
+    none.innerHTML = '<p class="empty-title">最近的貼文中沒有符合的結果</p><p class="empty-body">這裡只找' +
+      (cols.length > 1 ? "每欄" : "") + "最新 " + (boot.bundle || 400) + " 則貼文，更早的可以用全站搜尋。</p>" +
+      '<div class="empty-actions">' + more + '<a class="btn btn-sm" href="' + esc(state.urlBase || "/") + '" data-act="home">清除篩選</a></div>';
+  }
   function updateCount(el, s) {
     var out = qs(".feed-col-count", el);
     if (!out) return;
     out.textContent = isFiltered(s.f) && el._list ? el._list.length + " 則" : "";
+    syncNone();
   }
 
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
@@ -419,6 +455,7 @@
     if (open) buildFilters(el, s);
     panel.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    syncNone();
     if (open) { var inp = qs("input", panel); if (inp && !phoneMQ.matches) inp.focus({ preventScroll: true }); }
   }
   function applyFilter(el, s) {
@@ -464,9 +501,15 @@
   /* ---------------- chrome: seg, strip, banner ---------------- */
   function syncSeg() {
     if (!seg) return;
-    seg.hidden = false;
+    if (switcher) switcher.hidden = false;
     var pk = phoneKey();
+    if (countySel) {
+      countySel.value = pk;
+      if (countySel.selectedIndex < 0) countySel.value = "";
+      countySel.classList.toggle("is-active", !!countySel.value);
+    }
     qsa("[data-mcol]", seg).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mcol") === pk ? "true" : "false"); });
+    MO.centerPressed(seg);
   }
   function syncStrip() {
     if (!strip) return;
@@ -482,7 +525,7 @@
     if (!state.transient) { banner.hidden = true; banner.innerHTML = ""; return; }
     var s = state.cols[0];
     var what = state.cityView ? "「" + cityLabel(state.cityView) + "」" + (phoneMQ.matches ? "" : "每位候選人")
-      : state.cols.length === 1 ? "「" + colTitle(s.k) + "」" : "預設河道";
+      : state.cols.length === 1 ? "「" + colTitle(s.k) + "」" : phoneMQ.matches ? "全部城市" : "所有欄位";
     var f = s.f, conds = [];
     if (f.q.trim()) conds.push("關鍵字「" + f.q.trim() + "」");
     if (f.p.length) conds.push("平台：" + f.p.map(function (p) { return MO.PLATFORM_LABELS[p] || p; }).join("、"));
@@ -498,7 +541,11 @@
   function applyURL() {
     var u = fromURL();
     qsa(".col-filters", deckEl).forEach(function (p) { p.hidden = true; });
-    if (u) { state.cols = u.cols; state.transient = true; state.phoneK = u.phone || null; state.cityView = u.phone ? u.city : null; }
+    var first = u && u.cols[0];
+    state.urlF = first ? cleanF(first.f) : null;
+    // Clearing the conditions keeps the candidate or county being viewed.
+    state.urlBase = u && u.candidate ? "/?candidate=" + encodeURIComponent(u.candidate) : u && u.city ? "/?city=" + encodeURIComponent(u.city) : "/";
+    if (u) { state.cols = u.cols; state.transient = true; state.phoneK = u.phone || null; state.cityView = u.phone && u.city ? u.city : null; }
     else { state.cols = saved.cols; state.m = saved.m; state.transient = false; state.phoneK = null; state.cityView = null; }
     renderDeck();
     deckEl.scrollLeft = 0;
@@ -591,20 +638,28 @@
     var id = a.getAttribute("data-candidate");
     go(a.getAttribute("aria-current") === "true" ? "/" : "/?candidate=" + encodeURIComponent(id));
   });
-  if (seg) seg.addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-mcol]");
-    if (!b) return;
-    var k = b.getAttribute("data-mcol");
+  function chooseCity(k) {
+    if (!validKey(k)) return;
     state.m = k;
     if (state.transient) { history.pushState(null, "", "/"); state.cols = saved.cols; state.transient = false; state.phoneK = null; state.cityView = null; }
     save();
     renderDeck();
     window.scrollTo({ top: 0 });
+  }
+  if (seg) seg.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-mcol]");
+    if (b) chooseCity(b.getAttribute("data-mcol"));
+  });
+  if (countySel) countySel.addEventListener("change", function () { chooseCity(countySel.value || "all"); });
+  if (none) none.addEventListener("click", function (ev) {
+    var clear = ev.target.closest('[data-act="home"]');
+    if (clear) { ev.preventDefault(); go(clear.getAttribute("href")); }
   });
   if (banner) banner.addEventListener("click", function (ev) {
     if (ev.target.closest('[data-act="home"]')) { ev.preventDefault(); go("/"); }
   });
   window.addEventListener("popstate", applyURL);
+  if (phoneMQ.addEventListener) phoneMQ.addEventListener("change", syncNone);
 
   // Fade the deck edge that still has columns off-screen (horizontal scroll cue).
   function syncEdges() {

@@ -113,7 +113,7 @@
       URL_RE.lastIndex = pos;
     }
     out += esc(raw.slice(pos));
-    return out.replace(/\n/g, "<br>");
+    return out.replace(/\n\n/g, '<br class="br-gap"><br>').replace(/\n/g, "<br>");
   }
   function partySlug(party) { return PARTY_SLUGS[(party || "").trim()] || "none"; }
   function assetAbs(p) {
@@ -229,7 +229,12 @@
     var btn = el.nextElementSibling;
     if (!btn || !btn.classList.contains("feed-text-toggle")) return;
     if (el.classList.contains("is-expanded")) return;
-    btn.hidden = !(el.scrollHeight - el.clientHeight > 2);
+    // Measure with blank lines in place; only a text that is really cut off gets them collapsed.
+    el.classList.remove("is-clamped");
+    var cut = el.scrollHeight - el.clientHeight > 2;
+    el.classList.toggle("is-clamped", cut);
+    // Collapsing the blank lines may already show everything; then there is nothing to expand.
+    btn.hidden = !cut || !(el.scrollHeight - el.clientHeight > 2);
   }
 
   function bindPostBehaviors(rootEl) {
@@ -322,11 +327,40 @@
       var h = a.getAttribute("href");
       if (h === "/" ? path === "/" : path.indexOf(h) === 0) { if (!best || h.length > best.getAttribute("href").length) best = a; }
     });
-    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="source"]');
+    if (!best && CITY_ORDER.some(function (c) { return path.indexOf("/" + c + "/") === 0; })) best = qs('.site-nav a[data-nav="elections"]');
     if (best) best.setAttribute("aria-current", "page");
   }
 
+  // Match the original text: lowercasing can expand a character and shift DOM offsets.
+  function searchPattern(term) {
+    return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  }
+
+  /* Marks search terms without touching the DOM (CSS Custom Highlight API); older browsers just skip it. */
+  function highlight(rootEl, terms) {
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    CSS.highlights.delete("mo-hit");
+    terms = (terms || []).filter(Boolean).map(searchPattern);
+    if (!rootEl || !terms.length) return;
+    var ranges = [], walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT), node;
+    while ((node = walker.nextNode()) && ranges.length < 2000) {
+      terms.forEach(function (pattern) {
+        pattern.lastIndex = 0;
+        var match;
+        while (ranges.length < 2000 && (match = pattern.exec(node.data))) {
+          var range = doc.createRange();
+          range.setStart(node, match.index); range.setEnd(node, pattern.lastIndex);
+          ranges.push(range);
+        }
+      });
+    }
+    if (ranges.length) CSS.highlights.set("mo-hit", new (Function.prototype.bind.apply(Highlight, [null].concat(ranges)))());
+  }
+
   var MO = window.MO = {
+    searchPattern: searchPattern,
+    highlight: highlight,
+    centerPressed: centerPressed,
     theme: theme,
     relTime: relTime,
     fmtTime: fmtTime,
@@ -358,7 +392,7 @@
 
   /* Horizontal scrollers (chip rows, segmented controls) that are clipped get a
      fading edge so the hidden options read as "more to the right/left". */
-  var HSCROLL = ".chips, .seg, .topic-nav, .story-strip, .spectrum-scroll";
+  var HSCROLL = ".table-wrap, .chips, .cand-accts, .seg, .topic-nav, .story-strip, .spectrum-scroll";
   function syncScrollEdges(el) {
     var max = el.scrollWidth - el.clientWidth;
     var on = max > 2;
@@ -366,9 +400,17 @@
     el.classList.toggle("x-more-right", on && el.scrollLeft < max - 2);
     el.classList.toggle("x-more-left", on && el.scrollLeft > 2);
   }
+  /* A pressed option outside the visible part of a scrolling row looks like no selection at all. */
+  function centerPressed(el) {
+    var on = qsa('[aria-pressed="true"], [aria-current="page"]', el).pop();
+    if (!on || el.scrollWidth - el.clientWidth < 3) return;
+    var a = on.getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) el.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }
   function bindScrollEdges() {
     var all = qsa(HSCROLL, doc);
     all.forEach(function (el) {
+      if (!el._xs) requestAnimationFrame(function () { centerPressed(el); });
       if (!el._xs) { el._xs = 1; el.addEventListener("scroll", function () { syncScrollEdges(el); }, { passive: true }); }
       syncScrollEdges(el);
     });

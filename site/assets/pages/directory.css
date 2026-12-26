@@ -38,7 +38,7 @@
 .acct::before { content: ""; position: absolute; inset: -6px -2px; }
 .acct .icon { width: 18px; height: 18px; }
 .acct:hover { background: var(--color-surface-soft); color: var(--color-text-primary); text-decoration: none; }
-.acct[data-verification="unverified"] { color: var(--color-text-muted); opacity: 0.45; }
+.acct[data-verification="unverified"] { color: var(--color-text-muted); opacity: 0.7; }
 .acct[data-verification="unverified"]:hover { opacity: 1; }
 .acct-legend-dim { color: var(--color-text-muted); opacity: 0.7; font-weight: 700; }
 .page-lede b { color: var(--color-text-primary); font-weight: 700; }
@@ -48,6 +48,9 @@
 /* Phone: rows become compact cards */
 @media (max-width: 699px) {
   .dir-sort > .small { display: none; }
+  .dir-filters .filter-row { flex-wrap: nowrap; }
+  .dir-filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 0; margin: -6px 0; }
+  .dir-filters .chips::-webkit-scrollbar { display: none; }
   .directory-table thead { display: none; }
   .directory-table, .directory-table tbody { display: block; }
   .directory-table tr {
@@ -95,7 +98,7 @@
 .sub-cand:first-child { border-top: 0; }
 .sub-cand-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sub-cand-name { font-weight: 700; color: var(--color-text-primary); }
-.sub-cand-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.sub-cand-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .sub-cand-actions .btn-sm:not(.btn-icon) { padding: 0 10px; }
 
 .api-lede { margin-bottom: var(--space-3); max-width: var(--layout-reading); }
@@ -184,9 +187,14 @@
   .dir-filters .filter-row { flex-wrap: nowrap; align-items: flex-start; }
   .dir-filters .filter-label { min-width: 2.5rem; flex: none; }
   /* 手機：篩選 chip 換行全部露出，不靠橫向捲動藏選項 */
-  .dir-filters .chips { flex-wrap: wrap; row-gap: 10px; }
   .dir-filters .chips::-webkit-scrollbar { display: none; }
   .dir-filters .chip { flex: none; }
 }
 .sub-cand-name, .sub-cand-text .xs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub-cand-text { min-width: 5rem; }
+/* 手機為卡片排列，不需要捲動容器；否則會切掉頭像外環 */
+@media (max-width: 699px) { .page-directory .table-wrap { overflow: visible; -webkit-mask-image: none; mask-image: none; } }
+.about.prose .api-table th { text-align: left; }
+.about.prose .api-table td:first-child { overflow-wrap: normal; word-break: keep-all; }
+@media (max-width: 360px) { .sub-cand { flex-wrap: wrap; } .sub-cand-actions { margin-left: auto; } }
+@media (max-width: 699px) { .directory-table .dir-go { padding-right: 0; } .directory-table .col-status { justify-self: end; } }

@@ -44,6 +44,32 @@
     });
   }
 
+  /* ---------- 貼文 / 議題比例與節奏 switch (<1400px) ---------- */
+  function initViews() {
+    var seg = MO.qs(".cand-views"), layout = MO.qs(".cand-layout");
+    if (!seg || !layout) return;
+    function show(view) {
+      layout.setAttribute("data-view", view);
+      MO.qsa("[data-cand-view]", seg).forEach(function (b) {
+        b.setAttribute("aria-pressed", b.getAttribute("data-cand-view") === view ? "true" : "false");
+      });
+    }
+    seg.hidden = false;
+    function followHash() {
+      var target = /^#cand-/.test(location.hash) && document.getElementById(location.hash.slice(1));
+      if (!target) return false;
+      show(target.closest(".cand-grid") ? "stats" : "posts");
+      target.scrollIntoView();
+      return true;
+    }
+    if (!followHash()) show("posts");
+    window.addEventListener("hashchange", followHash);
+    seg.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-cand-view]");
+      if (b) show(b.getAttribute("data-cand-view"));
+    });
+  }
+
   /* ---------- timeline ---------- */
   function initTimeline() {
     var section = MO.qs(".cand-timeline");
@@ -67,7 +93,6 @@
     var busy = false;
     var auto = false;        // IntersectionObserver kicks in after the first manual 載入更多
     var state = { platform: "", intent: "", q: "", topics: [] };
-    var byIdReady = MO.loadCandidates();
 
     function filtered() {
       return !!(state.platform || state.intent || state.q || state.topics.length);
@@ -99,11 +124,12 @@
     function list() { return filtered() ? all.filter(match) : all; }
     function listTotal(l) { return filtered() ? l.length : total; }
 
+    var failed = false;
     function updateUI(l) {
       var n = listTotal(l);
       var visible = Math.min(shown, n);
       if (countEl) {
-        countEl.textContent = filtered()
+        countEl.textContent = failed && filtered() ? "尚未套用篩選" : filtered()
           ? "符合 " + n.toLocaleString("zh-TW") + " 則・顯示 " + visible.toLocaleString("zh-TW") + " 則"
           : "顯示最新 " + visible.toLocaleString("zh-TW") + " / " + total.toLocaleString("zh-TW") + " 則";
       }
@@ -112,7 +138,7 @@
         more.disabled = busy;
         more.textContent = "載入更多";
       }
-      if (emptyEl) emptyEl.hidden = !(filtered() && n === 0);
+      if (emptyEl) emptyEl.hidden = failed || !(filtered() && n === 0);
       if (clearTop) clearTop.hidden = !filtered();
     }
 
@@ -137,6 +163,7 @@
     statusEl.hidden = true;
     feed.parentNode.insertBefore(statusEl, feed);
     var lastTask = null;
+    var queued = null;       // newest request made while another one was loading
     function showStatus(kind) {
       if (!kind) { statusEl.hidden = true; statusEl.innerHTML = ""; feed.removeAttribute("aria-busy"); return; }
       statusEl.hidden = false;
@@ -154,16 +181,18 @@
     }
 
     function run(task) {
-      if (busy) return Promise.resolve();
+      // Controls already show the new filter, so it must be applied once the current load ends.
+      if (busy) { queued = task; return Promise.resolve(); }
       busy = true;
-      // A failed candidates.json request must not poison every retry: ask again after a rejection.
-      byIdReady = byIdReady.catch(function () { return MO.loadCandidates(); });
       lastTask = task;
       if (more) { more.disabled = true; more.setAttribute("aria-busy", "true"); }
       var slow = setTimeout(function () { showStatus("loading"); }, 250);
-      return Promise.all([byIdReady, task()]).then(function () {
+      // Finish metadata first so a failed request cannot leave a page load racing the retry.
+      return (MO._byId ? Promise.resolve() : MO.loadCandidates()).then(task).then(function () {
+        failed = false;
         showStatus(null);
       }, function () {
+        failed = true;
         showStatus("error");
       }).then(function () {
         clearTimeout(slow);
@@ -171,15 +200,15 @@
         busy = false;
         if (more) more.removeAttribute("aria-busy");
         updateUI(list());
+        if (queued) { var next = queued; queued = null; return run(next); }
       });
     }
 
     function loadMore() {
+      if (busy) return Promise.resolve();
       return run(function () {
         limit = shown + STEP;
         return ensure(filtered() ? Infinity : limit).then(function () {
-          return byIdReady;
-        }).then(function () {
           var l = list();
           append(l, shown, limit);
           shown = Math.min(limit, l.length);
@@ -191,8 +220,6 @@
       syncURL();
       return run(function () {
         return ensure(filtered() ? Infinity : STEP).then(function () {
-          return byIdReady;
-        }).then(function () {
           var l = list();
           feed.innerHTML = "";
           shown = 0;
@@ -212,7 +239,23 @@
     var topicGroup = MO.qs('[data-group="topic"]', form);
     var intentSeg = MO.qs(".seg", form);
 
+    // Narrow screens: keyword search stays, the chip rows fold so posts start sooner.
+    var fold = MO.qs(".cand-filter-toggle", form), rowsEl = MO.qs(".cand-filter-rows", form);
+    var narrow = window.matchMedia ? matchMedia("(max-width: 1079px)") : { matches: false };
+    var rowsOpen = false;
+    function syncFold() {
+      if (!fold || !rowsEl) return;
+      var n = (state.platform ? 1 : 0) + (state.intent ? 1 : 0) + state.topics.length;
+      fold.hidden = !narrow.matches;
+      rowsEl.hidden = narrow.matches && !rowsOpen;
+      fold.setAttribute("aria-expanded", rowsEl.hidden ? "false" : "true");
+      MO.qs("[data-toggle-label]", fold).textContent = (rowsEl.hidden ? "更多條件" : "收合條件") + (n ? "（已選 " + n + "）" : "");
+    }
+    if (fold) fold.addEventListener("click", function () { rowsOpen = !rowsOpen; syncFold(); });
+    if (narrow.addEventListener) narrow.addEventListener("change", syncFold);
+
     function syncControls() {
+      syncFold();
       setPressed(platGroup, "data-platform", state.platform);
       setPressed(intentSeg, "data-intent", state.intent);
       MO.qsa("[data-topic]", topicGroup).forEach(function (b) {
@@ -293,7 +336,7 @@
     if (filtered()) rerender(); else updateUI([]);
   }
 
-  function init() { initActivity(); initTimeline(); }
+  function init() { initActivity(); initViews(); initTimeline(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

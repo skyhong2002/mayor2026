@@ -1,238 +1,334 @@
 .page-comparison main.page{max-width:none;padding:0}
-.comparison-app.container{max-width:1680px;min-width:0;padding:30px 48px 64px}
+.comparison-app.container{max-width:var(--layout-content);min-width:0;padding:var(--space-6) var(--space-8) 64px}
 .comparison-intro{padding:12px 0 28px}
-.comparison-intro .eyebrow{font-size:12px;letter-spacing:.08em;color:var(--color-text-muted);margin:0 0 12px}
-.comparison-intro h1{font-size:clamp(30px,3.8vw,48px);line-height:1.15;letter-spacing:-.045em;font-weight:700;margin:0 0 14px}
-.snapshot-line{font-size:13px;color:var(--color-text-muted);margin:0}
+.comparison-intro .eyebrow{font-size:.875rem;letter-spacing:.08em;color:var(--color-text-muted);margin:0 0 12px}
+.comparison-intro h1{font-size:var(--text-title);line-height:1.3;font-weight:800;margin:0 0 8px}
+.snapshot-line{font-size:.875rem;color:var(--color-text-muted);margin:0}
 .comparison-location{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
 .comparison-location .eyebrow{margin:0;margin-right:auto}
-.city-switch-label{display:flex;align-items:center;gap:8px;color:var(--color-text-muted);font-size:12px}
-.city-switch-label select{min-height:44px;min-width:120px;max-width:100%;padding:8px 12px;font:inherit;font-size:14px;border:1px solid var(--color-border-subtle);border-radius:10px;background:var(--color-surface);color:var(--color-text-primary)}
-.all-races-link{font-size:12px;color:var(--color-text-brand)}
-.ballot-pending{position:absolute;left:0;bottom:-10px;white-space:nowrap;font-size:9px;background:var(--color-canvas);color:var(--color-text-muted);padding:1px 3px}
-.comparison-hub-copy{color:var(--color-text-secondary);font-size:15px;line-height:1.9;margin:0;max-width:580px}
+.city-switch-label{display:flex;align-items:center;gap:8px;color:var(--color-text-muted);font-size:.875rem}
+.city-switch-label select{min-height:44px;min-width:120px;max-width:100%;padding:8px 12px;font:inherit;font-size:.9375rem;border:1px solid var(--color-border-subtle);border-radius:var(--radius-pill);background:var(--color-surface);color:var(--color-text-primary)}
+.all-races-link{font-size:.875rem;color:var(--color-text-brand)}
 .comparison-hub .comparison-intro{padding-bottom:8px}
-.comparison-hub .comparison-intro h1{font-size:clamp(26px,3vw,38px);margin-bottom:0}
-.comparison-map-mobile-hint{display:none}
-.comparison-hub .comparison-map-panel{margin-top:0}
-.comparison-map-panel{margin:4px 0 34px;overflow:visible}
-.comparison-map-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:12px}
-.comparison-map-heading .eyebrow{margin:0 0 7px;color:var(--color-text-muted);font-size:11px;letter-spacing:.08em}
-.comparison-map-heading h2{margin:0;font-size:clamp(21px,2.2vw,30px);letter-spacing:-.035em;line-height:1.25}
-.comparison-map-hint{font-size:12px;color:var(--color-text-muted);white-space:nowrap;padding-bottom:3px}
-.comparison-map-wrap{display:flex;justify-content:center;align-items:center;min-height:420px;padding:0 8px}
-.taiwan-map{display:block;width:min(100%,520px);height:auto;overflow:visible}
-.taiwan-map-region{color:var(--color-text-primary)}
-.taiwan-map-region path{fill:#24232d;stroke:#777386;stroke-width:.9;transition:fill .16s ease,stroke .16s ease,filter .16s ease}
-.taiwan-map-region:hover path,.taiwan-map-region:focus path{fill:#3b3264;stroke:#9d88ff;filter:drop-shadow(0 2px 4px #0003)}
-.taiwan-map-region:focus{outline:none}
-.taiwan-map-label{font-family:"Noto Sans TC",system-ui,sans-serif;font-size:4.6px;font-weight:700;letter-spacing:-.08px;fill:#f3f2f7;paint-order:stroke;stroke:#000;stroke-width:1.4px;stroke-linejoin:round;pointer-events:none;user-select:none}
-.taiwan-map-label.is-small{font-size:3.7px}
-.comparison-list-heading{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
-.comparison-list-heading h2{font-size:20px;letter-spacing:-.025em;margin:0}
-.comparison-list-heading span{font-size:11px;color:var(--color-text-muted)}
-.comparison-city-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.comparison-city-card{position:relative;display:flex;flex-direction:column;gap:12px;padding:26px 22px;border:1px solid var(--color-border-subtle);border-radius:16px;color:var(--color-text-primary);text-decoration:none;background:var(--color-surface)}
-.comparison-city-card strong{font-size:23px;font-weight:600;letter-spacing:-.025em}
-.comparison-city-card>span:not(.city-card-arrow){color:var(--color-text-muted);font-size:12px;line-height:1.8}
-.city-card-arrow{position:absolute;top:26px;right:22px;color:var(--color-text-muted)}
-.comparison-city-card:hover{border-color:var(--color-border-strong);background:var(--color-surface-soft)}
-.comparison-map-stage{position:relative;width:100%;max-width:1000px;margin:4px auto 0;aspect-ratio:1000 / 720;overflow:visible;border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.025),transparent 58%)}
-.comparison-map-graphic{position:absolute;z-index:1;left:22%;top:0;width:56%;height:100%;display:flex;align-items:center;justify-content:center}
-.comparison-map-graphic .taiwan-map{width:100%;height:100%;max-width:none;object-fit:contain}
-.comparison-map-leaders{position:absolute;inset:0;width:100%;height:100%;z-index:0;overflow:visible;pointer-events:none}
-.comparison-map-leaders line{stroke:color-mix(in srgb,var(--color-border-strong) 55%,transparent);stroke-width:1;vector-effect:non-scaling-stroke}
-.comparison-map-callouts{position:absolute;inset:0;z-index:3}
-.map-city-callout{position:absolute;left:var(--callout-x);top:var(--callout-y);width:18.8%;min-height:48px;padding:8px 12px;text-align:left;border:1px solid transparent;border-bottom-color:var(--color-border-subtle);border-radius:0;background:transparent;color:var(--color-text-primary);font:inherit;cursor:pointer;box-shadow:none;transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}
-.map-city-callout::after{content:'';position:absolute;right:-7px;top:50%;width:12px;height:12px;border-top:1px solid var(--color-border-subtle);border-right:1px solid var(--color-border-subtle);background:var(--color-canvas);transform:translateY(-50%) rotate(45deg);z-index:-1}
-.map-city-callout.is-right{text-align:right}
-.map-city-callout.is-right::after{right:auto;left:-7px;transform:translateY(-50%) rotate(225deg)}
-.map-city-callout:hover,.map-city-callout:focus-visible,.map-city-callout.is-active{border-color:var(--color-action-primary);background:var(--color-surface-brand);transform:translateX(3px);box-shadow:0 8px 24px #0002}
-.map-city-name{display:block;font-size:15px;line-height:1.3;font-weight:650;letter-spacing:-.02em}
-.map-city-meta{display:block;margin-top:3px;color:var(--color-text-muted);font-size:10px;line-height:1.3}
-.map-candidate-preview{position:absolute;z-index:8;left:50%;right:auto;bottom:18px;transform:translateX(-50%);width:320px;max-width:calc(100% - 36px);padding:18px 18px 16px;border:1px solid var(--color-border-subtle);border-radius:18px;background:color-mix(in srgb,var(--color-canvas) 94%,transparent);box-shadow:0 18px 44px #0004;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.map-preview-close{position:absolute;right:10px;top:8px;width:30px;height:30px;border:0;background:none;color:var(--color-text-muted);font-size:23px;line-height:1;cursor:pointer}
-.map-preview-kicker{margin:0 28px 3px 0;color:var(--color-text-muted);font-size:10px;letter-spacing:.08em}
-.map-preview-title{margin:0 0 12px;font-size:22px;letter-spacing:-.035em}
-.map-preview-candidates{display:grid;gap:8px;margin:0 0 14px;padding:0;list-style:none}
-.map-preview-candidate{display:flex;align-items:center;gap:9px;min-width:0}
-.map-preview-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;object-fit:cover;background:var(--color-surface-soft);display:flex;align-items:center;justify-content:center;color:var(--color-text-muted);font-size:14px}
-.map-preview-candidate strong{display:block;font-size:13px;line-height:1.3;font-weight:600}
-.map-preview-candidate small{display:block;color:var(--color-text-muted);font-size:10px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.map-preview-link{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:9px;background:var(--color-action-primary);color:#fff;text-decoration:none;font-size:12px;font-weight:600}
-.map-preview-link:hover{filter:brightness(1.08)}
 @media(max-width:699px){
- .comparison-map-stage{aspect-ratio:auto;min-height:500px;margin-top:0;border-radius:0;background:none}
- .comparison-map-graphic{left:3%;top:0;width:94%;height:430px}
- .comparison-map-leaders{display:none}
- .comparison-map-callouts{display:none}
- .map-city-callout{position:relative;left:auto;top:auto;width:auto;min-height:42px;padding:6px 8px;border:1px solid transparent;border-bottom-color:var(--color-border-subtle);border-radius:0;background:transparent;box-shadow:none;order:var(--mobile-order)}
- .map-city-callout::after{display:none}
- .map-city-name{font-size:14px}
- .map-city-meta{font-size:10px}
- .comparison-map-mobile-hint{display:block;margin:8px 0 0;color:var(--color-text-muted);font-size:13px}
- .map-candidate-preview{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:min(70dvh,560px);overflow:auto;transform:none;padding:18px 16px 16px;border-radius:18px;z-index:30}
- .map-preview-candidates{grid-template-columns:repeat(2,minmax(0,1fr));max-height:190px;overflow:auto}
- .map-preview-link{position:sticky;bottom:0;min-height:48px;margin-top:12px;box-shadow:0 -10px 20px color-mix(in srgb,var(--color-canvas) 88%,transparent)}
+.comparison-location{gap:8px 12px}
+.comparison-location .eyebrow{flex-basis:100%}
+.comparison-location .all-races-link{margin-left:auto}
+.city-switch-label{font-size:.875rem}
 }
-@media(max-width:1000px){.comparison-city-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:699px){.comparison-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.comparison-city-card{padding:20px 14px}.comparison-city-card strong{font-size:21px}.city-card-arrow{top:20px;right:14px}.comparison-location{gap:8px 12px}.comparison-location .eyebrow{flex-basis:100%}.comparison-location .all-races-link{margin-left:auto}.city-switch-label{font-size:11px}.comparison-hub-copy{font-size:13px}.comparison-map-panel{margin-top:2px}.comparison-map-heading{align-items:flex-start;flex-direction:column;gap:5px}.comparison-map-heading h2{font-size:23px}.comparison-map-hint{font-size:11px}.comparison-map-wrap{min-height:330px;padding:0}.taiwan-map{width:min(100%,390px)}}
 .comparison-toolbar{display:flex;align-items:center;gap:14px;padding:18px 0;border-top:1px solid var(--color-border-subtle)}
-.topic-control{display:flex;align-items:center;gap:10px;font-size:12px;flex-shrink:0}
-.topic-control>span{color:var(--color-text-muted)}
-.topic-control select{appearance:auto;border:0;background:var(--color-surface);color:var(--color-text-primary);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;min-width:190px;cursor:pointer}
-.candidate-menu{position:relative;font-size:13px}
-.candidate-menu>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;padding:10px 13px;border:1px solid var(--color-border-subtle);border-radius:10px;white-space:nowrap}
+.candidate-menu{position:relative;font-size:.875rem}
+.candidate-menu>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;padding:10px 13px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-pill);white-space:nowrap}
 .candidate-menu>summary::-webkit-details-marker{display:none}
-.candidate-menu>summary span:first-child{color:var(--color-text-muted);font-size:11px}
+.candidate-menu>summary span:first-child{color:var(--color-text-muted);font-size:.875rem}
 .candidate-menu fieldset{position:absolute;top:calc(100% + 8px);left:0;min-width:230px;margin:0;padding:10px;border:1px solid var(--color-border-subtle);border-radius:14px;background:var(--color-surface);box-shadow:0 10px 40px #0002;z-index:20}
-.candidate-menu label{display:flex;align-items:center;gap:10px;padding:9px;font-size:13px;cursor:pointer}
-.candidate-menu label small{margin-left:auto;font-size:10px;color:var(--color-text-muted)}
+.candidate-menu label{display:flex;align-items:center;gap:10px;padding:9px;font-size:.875rem;cursor:pointer}
+.candidate-menu label small{margin-left:auto;font-size:.875rem;color:var(--color-text-muted)}
 .candidate-menu input,.table-status input{accent-color:var(--color-action-primary)}
+.picker-feed{display:none}
 .search-control{margin-left:auto;max-width:310px;flex:1}
-.search-control input{width:100%;min-width:100px;border:1px solid var(--color-border-subtle);border-radius:10px;padding:10px 13px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--color-text-primary)}
-.text-button{border:0;background:none;font:inherit;font-size:12px;color:var(--color-text-brand);padding:5px;cursor:pointer}
-.table-status{display:flex;align-items:center;gap:20px;color:var(--color-text-muted);font-size:11px;padding:0 0 13px}
+.search-control input{width:100%;min-width:100px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-pill);padding:10px 13px;font:inherit;font-size:.875rem;background:var(--color-surface);color:var(--color-text-primary)}
+.text-button{border:0;background:none;font:inherit;font-size:.875rem;color:var(--color-text-brand);padding:5px;cursor:pointer}
+.table-status{display:flex;align-items:center;gap:20px;color:var(--color-text-muted);font-size:.875rem;padding:0 0 13px}
 .table-status label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .table-hint{margin-left:auto}
 .mobile-sticky-head{display:none}
 .comparison-table-scroll{--candidate-count:6;--question-width:220px;--candidate-width:216px;width:100%;max-width:100%;min-width:0;contain:inline-size layout paint;max-height:calc(100dvh - 285px);min-height:360px;overflow:auto;isolation:isolate;border-top:1px solid var(--color-border-subtle);border-bottom:1px solid var(--color-border-subtle);scroll-padding-top:175px;scroll-padding-left:var(--question-width);overscroll-behavior:contain}
-.comparison-table{border-collapse:separate;border-spacing:0;width:100%;min-width:calc(var(--question-width) + var(--candidate-count)*var(--candidate-width));table-layout:fixed;text-align:left;font-size:13px;line-height:1.75}
+.comparison-table{border-collapse:separate;border-spacing:0;width:100%;min-width:calc(var(--question-width) + var(--candidate-count)*var(--candidate-width));table-layout:fixed;text-align:left;font-size:1rem;line-height:1.75}
 .comparison-table .question-column{width:var(--question-width)}
 .comparison-table th,.comparison-table td{padding:22px 20px;vertical-align:top;border-bottom:1px solid var(--color-border-subtle);overflow-wrap:anywhere}
 .comparison-table thead th{position:sticky;top:0;z-index:4;background:var(--color-canvas);padding:23px 20px 21px;box-shadow:0 1px 0 var(--color-border-subtle);font-weight:400}
 .comparison-table thead strong{display:block;font-size:23px;line-height:1.3;letter-spacing:-.025em;font-weight:650;margin:9px 0 5px}
-.comparison-table thead small,.candidate-party{display:block;font-size:11px;color:var(--color-text-muted);line-height:1.7}
-.ballot-number{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border:1px solid var(--color-border-strong);border-radius:50%;font-size:11px;color:var(--color-text-secondary)}
+.comparison-table thead small,.candidate-party{display:block;font-size:.875rem;color:var(--color-text-muted);line-height:1.7}
+.ballot-number{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border:1px solid var(--color-border-strong);border-radius:50%;font-size:.875rem;color:var(--color-text-secondary)}
 .candidate-photo{position:relative;width:56px;height:56px}
 .candidate-portrait{width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--color-surface-soft)}
-.candidate-photo .ballot-number{position:absolute;right:-6px;bottom:-1px;background:var(--color-canvas);width:21px;height:21px;font-size:10px}
-.portrait-initial{display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--color-text-muted)}
+.candidate-photo .ballot-number{position:absolute;right:-6px;bottom:-1px;background:var(--color-canvas);width:21px;height:21px;font-size:.875rem}
 .mobile-question-heading{display:none}
-.comparison-table th.corner-cell{left:0;z-index:6;vertical-align:bottom;font-weight:600;font-size:13px;box-shadow:1px 0 0 var(--color-border-subtle),0 1px 0 var(--color-border-subtle)}
+.comparison-table th.corner-cell{left:0;z-index:6;vertical-align:bottom;font-weight:600;font-size:.875rem;box-shadow:1px 0 0 var(--color-border-subtle),0 1px 0 var(--color-border-subtle)}
 .corner-cell small{font-weight:400;margin-top:6px}
 .question-label,.empty-topic th{position:sticky;left:0;z-index:2;background:var(--color-canvas);box-shadow:1px 0 0 var(--color-border-subtle);font-weight:550}
 .question-label a{color:var(--color-text-primary);text-decoration:none;line-height:1.8}
 .question-label a:hover{text-decoration:underline;text-underline-offset:4px}
 .comparison-table .topic-divider th{padding:20px;background:var(--color-surface-soft)}
 .topic-divider h2{position:sticky;left:20px;display:inline-block;font-size:21px;letter-spacing:-.025em;line-height:1.3;margin:0 14px 0 0}
-.topic-divider span{font-size:11px;color:var(--color-text-muted);font-weight:400}
-.position-kind{font-size:10px;letter-spacing:.025em;color:var(--color-text-muted);margin:0 0 8px}
-.position-summary{margin:0;font-size:13px;line-height:1.95;white-space:pre-line}
-.empty-position{color:var(--color-text-muted);font-size:12px}
+.topic-divider span{font-size:.875rem;color:var(--color-text-muted);font-weight:400}
+.position-kind{font-size:.875rem;letter-spacing:.025em;color:var(--color-text-muted);margin:0 0 8px}
+.position-summary{margin:0;font-size:.875rem;line-height:1.95;white-space:pre-line}
+.empty-position{color:var(--color-text-muted);font-size:.875rem}
 .row-evidence{margin-top:13px}
-.row-evidence>summary{display:inline-block;cursor:pointer;font-size:11px;color:var(--color-text-brand);list-style:none}
-.row-evidence>summary:after{content:' ＋';font-size:12px}
-.row-evidence[open]>summary:after{content:' −'}
+.row-evidence>summary{display:inline-block;cursor:pointer;font-size:.875rem;color:var(--color-text-brand);list-style:none}
 .row-evidence>summary::-webkit-details-marker{display:none}
 .claim-evidence{padding:12px 0;border-bottom:1px solid var(--color-border-subtle);scroll-margin-top:15px}
 .claim-evidence:last-child{border-bottom:0}
-.evidence-meta{display:flex;gap:5px 9px;flex-wrap:wrap;font-size:10px;line-height:1.7;color:var(--color-text-muted)}
-.evidence-meta .chip-soft{font-size:9px}
-.claim-evidence blockquote{margin:9px 0;padding-left:10px;border-left:2px solid var(--color-border-strong);font-size:12px;line-height:1.85;white-space:pre-wrap}
+.evidence-meta{display:flex;gap:5px 9px;flex-wrap:wrap;font-size:.875rem;line-height:1.7;color:var(--color-text-muted)}
+.evidence-meta .chip-soft{font-size:.875rem}
+.claim-evidence blockquote{margin:9px 0;padding-left:10px;border-left:2px solid var(--color-border-strong);font-size:.875rem;line-height:1.85;white-space:pre-wrap}
 .comparison-question:target .question-label,.claim-evidence:target{box-shadow:inset 3px 0 var(--color-action-primary)}
-.empty{padding:40px 20px;text-align:center;font-size:14px;color:var(--color-text-muted)}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-[hidden]{display:none!important}
 .comparison-app :is(button,summary,input,select,a):focus-visible,.comparison-table-scroll:focus-visible{outline:2px solid var(--color-focus-ring);outline-offset:3px}
-@media(max-width:1000px){.comparison-app.container{padding:22px 24px 48px}.outlines-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.comparison-table-scroll{--question-width:190px;--candidate-width:230px}.comparison-toolbar{gap:10px}.topic-control select{min-width:160px}}
-@media(max-width:699px){.comparison-app.container{padding:18px 16px 40px}.comparison-intro{padding:6px 0 22px}.comparison-intro h1{font-size:31px}.snapshot-line{font-size:11px}.comparison-toolbar{flex-wrap:wrap;gap:10px}.topic-control{flex:1}.topic-control>span{display:none}.topic-control select{width:100%;min-width:0}.search-control{order:3;flex-basis:calc(100% - 50px);max-width:none}.text-button{order:4}.table-status{gap:12px;font-size:10px}.table-hint{font-size:10px}.comparison-table-scroll{--question-width:125px;--candidate-width:205px;max-height:calc(100dvh - 300px);min-height:300px;scroll-padding-top:135px}.comparison-table th,.comparison-table td{padding:17px 13px}.comparison-table thead th{padding:18px 13px}.comparison-table thead strong{font-size:21px}.question-label{font-size:12px}.position-summary{font-size:12px}.candidate-menu fieldset{left:auto;right:0}.outlines-grid{grid-template-columns:1fr}.topic-divider h2{left:13px;font-size:19px}.comparison-table .topic-divider th{padding:16px 13px}.topic-divider span{display:none}}
+@media(max-width:1000px){
+.comparison-app.container{padding:22px 24px 48px}
+.comparison-table-scroll{--question-width:190px;--candidate-width:230px}
+.comparison-toolbar{gap:10px}
+}
 @media(max-width:699px){
-  .comparison-table-scroll{--question-width:0px;--candidate-width:calc((100vw - 32px)/2);scroll-padding-left:0;scroll-padding-top:170px}
-  .comparison-table .question-column,.comparison-table .corner-cell,.comparison-table .question-label,.empty-topic th{display:none}
-  .mobile-question-heading{display:table-row}
-  .comparison-table .mobile-question-heading th{padding:12px 0;background:var(--color-surface-soft);font-size:12px;font-weight:550}
-  .mobile-question-heading a{position:sticky;left:0;display:block;width:calc(100vw - 32px);max-width:100%;padding:0 13px;color:var(--color-text-primary);line-height:1.7}
-  .comparison-table thead strong{font-size:20px}
-  .candidate-photo,.candidate-portrait{width:44px;height:44px}
-  .comparison-table-scroll:has(.comparison-question:target) .comparison-question:target td{box-shadow:inset 0 2px var(--color-action-primary)}
+.comparison-app.container{padding:18px 16px 40px}
+.comparison-intro{padding:6px 0 22px}
+.snapshot-line{font-size:.875rem}
+.comparison-toolbar{flex-wrap:wrap;gap:10px}
+.search-control{order:3;flex-basis:calc(100% - 50px);max-width:none}
+.text-button{order:4}
+.table-status{gap:12px;font-size:.875rem}
+.table-hint{font-size:.875rem}
+.comparison-table-scroll{--question-width:125px;--candidate-width:205px;max-height:calc(100dvh - 300px);min-height:300px;scroll-padding-top:135px}
+.comparison-table th,.comparison-table td{padding:17px 13px}
+.comparison-table thead th{padding:18px 13px}
+.comparison-table thead strong{font-size:21px}
+.question-label{font-size:.875rem}
+.position-summary{font-size:.875rem}
+.candidate-menu fieldset{left:auto;right:0}
+.topic-divider h2{left:13px;font-size:19px}
+.comparison-table .topic-divider th{padding:16px 13px}
+.topic-divider span{display:none}
+}
+@media(max-width:699px){
+.comparison-table-scroll{--question-width:0px;--candidate-width:calc((100vw - 32px)/2);scroll-padding-left:0;scroll-padding-top:170px}
+.comparison-table .question-column,.comparison-table .corner-cell,.comparison-table .question-label,.empty-topic th{display:none}
+.mobile-question-heading{display:table-row}
+.comparison-table .mobile-question-heading th{padding:12px 0;background:var(--color-surface-soft);font-size:.875rem;font-weight:550}
+.mobile-question-heading a{position:sticky;left:0;display:block;width:calc(100vw - 32px);max-width:100%;padding:0 13px;color:var(--color-text-primary);line-height:1.7}
+.comparison-table thead strong{font-size:20px}
+.candidate-photo,.candidate-portrait{width:44px;height:44px}
+.comparison-table-scroll:has(.comparison-question:target) .comparison-question:target td{box-shadow:inset 0 2px var(--color-action-primary)}
 }
 .topic-menu>summary{min-width:180px;justify-content:space-between;min-height:44px}
-.topic-menu>summary span:first-child{font-size:14px;color:var(--color-text-primary)}
+.topic-menu>summary span:first-child{font-size:.9375rem;color:var(--color-text-primary)}
 .topic-menu fieldset{width:330px;max-width:calc(100vw - 40px);max-height:65dvh;overflow:auto;display:grid;grid-template-columns:1fr 1fr}
-.topic-menu-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:4px 9px 10px;font-size:12px}
+.topic-menu-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:4px 9px 10px;font-size:.875rem}
 .topic-menu label{min-height:44px}
-.topic-menu label small{font-size:11px}
+.topic-menu label small{font-size:.875rem}
 .topic-selection{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.topic-selection button{border:1px solid var(--color-border-subtle);border-radius:20px;min-height:36px;padding:6px 12px;background:var(--color-surface-brand);color:var(--color-text-primary);font:inherit;font-size:12px;cursor:pointer}
-@media(max-width:699px){.topic-menu{flex:1}.topic-menu>summary{min-width:0}.topic-menu fieldset{left:0;right:auto}.comparison-toolbar>.candidate-menu:not(.topic-menu){flex:none}}
-
-.facet-highlights{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.9}
+.topic-selection button{border:1px solid var(--color-border-subtle);border-radius:20px;min-height:36px;padding:6px 12px;background:var(--color-surface-brand);color:var(--color-text-primary);font:inherit;font-size:.875rem;cursor:pointer}
+@media(max-width:699px){
+.topic-menu{flex:1}
+.topic-menu>summary{min-width:0}
+.topic-menu fieldset{left:0;right:auto}
+.comparison-toolbar>.candidate-menu:not(.topic-menu){flex:none}
+}
+.facet-highlights{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:1rem;line-height:1.8}
 .facet-highlights li+li{padding-top:12px;border-top:1px solid var(--color-border-subtle)}
 .facet-detail{padding:14px 0;border-top:1px solid var(--color-border-subtle);scroll-margin-top:180px}
 .facet-detail:first-of-type{margin-top:12px}
-.facet-detail h3{font-size:12px;line-height:1.8;margin:0 0 8px;font-weight:650}
-.facet-detail>p{font-size:12px;line-height:1.85;margin:0 0 10px}
-.detail-quotes>summary{font-size:11px;color:var(--color-text-brand);cursor:pointer;min-height:28px;line-height:28px}
+.facet-detail h3{font-size:.875rem;line-height:1.8;margin:0 0 8px;font-weight:650}
+.facet-detail>p{font-size:.875rem;line-height:1.85;margin:0 0 10px}
+.detail-quotes>summary{font-size:.875rem;color:var(--color-text-brand);cursor:pointer;min-height:28px;line-height:28px}
 .comparison-facet:target td{box-shadow:inset 0 2px var(--color-action-primary)}
-@media(max-width:699px){.facet-highlights{font-size:12px;gap:10px;line-height:1.85}.facet-highlights li+li{padding-top:10px}.facet-detail h3{font-size:12px}.facet-detail{scroll-margin-top:150px}}
-
+@media(max-width:699px){
+.facet-highlights{font-size:.9375rem;gap:10px;line-height:1.75}
+.facet-highlights li+li{padding-top:10px}
+.facet-detail h3{font-size:.875rem}
+.facet-detail{scroll-margin-top:150px}
+}
 /* Mobile comparison focus: let the page chrome recede and keep the policy
    comparison header as the only persistent context while reading. */
 @media(max-width:699px){
-  body.comparison-detail{padding-bottom:calc(52px + env(safe-area-inset-bottom))}
-  body.comparison-detail .site-header{position:relative;height:44px;padding:0 44px}
-  body.comparison-detail .site-header::before{background:var(--color-canvas);backdrop-filter:none;-webkit-backdrop-filter:none}
-  body.comparison-detail .brand-num{font-size:1.1rem}
-  body.comparison-detail .brand-sub{font-size:1rem}
-  body.comparison-detail .topbar-search,body.comparison-detail .topbar-action{position:absolute}
-  body.comparison-detail .topbar-search,body.comparison-detail .topbar-action{top:0;width:40px;height:40px}
-  body.comparison-detail .topbar-search{right:4px}
-  body.comparison-detail .topbar-action{left:4px}
-  body.comparison-detail .site-nav{padding:0 6px calc(env(safe-area-inset-bottom));}
-  body.comparison-detail .site-nav{transition:transform 180ms var(--motion-ease)}
-  body.comparison-detail.comparison-reading .site-nav{transform:translateY(calc(100% + env(safe-area-inset-bottom)));pointer-events:none;visibility:hidden}
-  body.comparison-detail .nav-item{min-height:52px;padding:4px 0;gap:2px}
-  body.comparison-detail .nav-item .icon{width:21px;height:21px}
-  .comparison-detail .comparison-app.container{padding:10px 16px 28px}
-  .comparison-detail .comparison-intro{padding:4px 0 12px}
-  .comparison-detail .comparison-location{margin-bottom:10px}
-  .comparison-detail .comparison-location .eyebrow{display:none}
-  .comparison-detail .city-switch-label select{min-height:44px;font-size:16px}
-  .comparison-detail .comparison-intro h1{font-size:28px;margin-bottom:8px}
-  .comparison-detail .snapshot-line{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .comparison-detail .comparison-toolbar{padding:10px 0 8px;gap:8px}
-  .comparison-detail .candidate-menu label{min-height:44px}
-  .comparison-detail .all-races-link{min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
-  .comparison-detail .candidate-menu>summary{min-height:44px;padding:8px 10px}
-  .comparison-detail .topic-menu>summary{min-height:44px}
-  .comparison-detail .search-control input{height:44px;padding:8px 11px;font-size:16px}
-  .comparison-detail .table-status{min-height:31px;padding:0 0 9px}
-  .comparison-detail .mobile-sticky-head{--candidate-width:calc((100vw - 32px)/2);display:block;position:sticky;top:0;z-index:8;overflow:hidden;height:94px;margin:0;border-top:1px solid var(--color-border-subtle);border-bottom:1px solid var(--color-border-subtle);background:var(--color-canvas)}
-  .comparison-detail .mobile-sticky-context{height:35px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-soft);color:var(--color-text-secondary);font-size:11px;font-weight:650;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .comparison-detail .mobile-sticky-head-inner{display:flex;min-width:calc(var(--candidate-count, 2) * var(--candidate-width));height:58px;will-change:transform}
-  .comparison-detail .mobile-sticky-candidate{display:flex;align-items:center;gap:8px;flex:1 0 var(--candidate-width);min-width:var(--candidate-width);padding:8px 10px}
-  .comparison-detail .mobile-sticky-photo,.comparison-detail .mobile-sticky-photo img,.comparison-detail .mobile-sticky-initial{display:flex;width:36px;height:36px;flex:none;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;background:var(--color-surface-soft)}
-  .comparison-detail .mobile-sticky-initial{font-size:15px;color:var(--color-text-muted)}
-  .comparison-detail .mobile-sticky-name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .comparison-detail .mobile-sticky-copy{display:flex;flex-direction:column;min-width:0;line-height:1.35}
-  .comparison-detail .mobile-sticky-meta{font-size:11px;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .comparison-detail .comparison-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-  .comparison-detail .table-hint[hidden]{display:none}
-  .comparison-detail .comparison-table-scroll{max-height:none;min-height:0;height:auto;contain:none;overflow-x:auto;overflow-y:visible;overscroll-behavior:auto}
-  .comparison-detail .comparison-table th,.comparison-detail .comparison-table td{padding:14px 10px}
-  .comparison-detail .comparison-table thead th{padding:12px 10px 10px}
-  .comparison-detail .comparison-table thead strong{font-size:18px;margin:6px 0 2px}
-  .comparison-detail .comparison-table thead small,.comparison-detail .candidate-party{font-size:10px;line-height:1.45}
-  .comparison-detail .candidate-photo,.comparison-detail .candidate-portrait{width:36px;height:36px}
-  .comparison-detail .candidate-photo .ballot-number{width:19px;height:19px;font-size:9px}
-  .comparison-detail .comparison-table .topic-divider th{padding:12px 10px}
-  .comparison-detail .topic-divider h2{font-size:18px}
-  .comparison-detail .mobile-question-heading th{padding:10px 0}
-  .comparison-detail .row-evidence>summary,.comparison-detail .detail-quotes>summary{display:inline-flex;align-items:center;min-height:44px;padding:5px 8px 5px 0}
-  .comparison-detail .text-button,.comparison-detail .table-status label{min-height:40px;display:inline-flex;align-items:center}
-}
+body.comparison-detail{padding-bottom:calc(52px + env(safe-area-inset-bottom))}
+body.comparison-detail .site-header{position:relative;height:44px;padding:0 44px}
+body.comparison-detail .site-header::before{background:var(--color-canvas);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.comparison-detail .brand-num{font-size:1.1rem}
+body.comparison-detail .brand-sub{font-size:1rem}
+body.comparison-detail .topbar-search,body.comparison-detail .topbar-action{position:absolute}
+body.comparison-detail .topbar-search,body.comparison-detail .topbar-action{top:0;width:40px;height:40px}
+body.comparison-detail .topbar-search{right:4px}
+body.comparison-detail .topbar-action{left:4px}
+body.comparison-detail .site-nav{padding:0 6px calc(env(safe-area-inset-bottom));}
+body.comparison-detail .site-nav{transition:transform 180ms var(--motion-ease)}
+body.comparison-detail.comparison-reading .site-nav{transform:translateY(calc(100% + env(safe-area-inset-bottom)));pointer-events:none;visibility:hidden}
+body.comparison-detail .nav-item{min-height:52px;padding:4px 0;gap:2px}
+body.comparison-detail .nav-item .icon{width:21px;height:21px}
+.comparison-detail .comparison-app.container{padding:10px 16px 28px}
+.comparison-detail .comparison-intro{padding:4px 0 12px}
+.comparison-detail .comparison-location{margin-bottom:10px}
+.comparison-detail .comparison-location .eyebrow{display:none}
+.comparison-detail .city-switch-label select{min-height:44px;font-size:16px}
 
+.comparison-detail .snapshot-line{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comparison-detail .comparison-toolbar{padding:10px 0 8px;gap:8px}
+.comparison-detail .candidate-menu label{min-height:44px}
+.candidate-menu:not(.topic-menu) fieldset{width:min(300px,calc(100vw - 32px));max-height:58dvh;overflow:auto}
+.picker-row{display:flex;align-items:center}
+.picker-row label{flex:1}
+.picker-feed{display:grid;place-items:center;min-width:44px;min-height:44px;text-decoration:underline}
+.comparison-detail .all-races-link{min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
+.comparison-detail .candidate-menu>summary{min-height:44px;padding:8px 10px}
+.comparison-detail .topic-menu>summary{min-height:44px}
+.comparison-detail .search-control input{height:44px;padding:8px 11px;font-size:16px}
+.comparison-detail .table-status{min-height:31px;padding:0 0 9px}
+.comparison-detail .mobile-sticky-head{--candidate-width:calc((100vw - 32px)/2);display:block;position:sticky;top:0;z-index:8;overflow:hidden;height:94px;margin:0;border-top:1px solid var(--color-border-subtle);border-bottom:1px solid var(--color-border-subtle);background:var(--color-canvas)}
+.comparison-detail .mobile-sticky-context{height:35px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-soft);color:var(--color-text-secondary);font-size:.875rem;font-weight:650;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comparison-detail .mobile-sticky-head-inner{display:flex;min-width:calc(var(--candidate-count, 2) * var(--candidate-width));height:58px;will-change:transform}
+.comparison-detail .mobile-sticky-candidate{display:flex;align-items:center;gap:8px;flex:1 0 var(--candidate-width);min-width:var(--candidate-width);padding:8px 10px}
+.comparison-detail .mobile-sticky-photo,.comparison-detail .mobile-sticky-photo img,.comparison-detail .mobile-sticky-initial{display:flex;width:36px;height:36px;flex:none;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;background:var(--color-surface-soft)}
+.comparison-detail .mobile-sticky-initial{font-size:1rem;color:var(--color-text-muted)}
+.comparison-detail .mobile-sticky-name{font-size:1rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comparison-detail .mobile-sticky-copy{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.comparison-detail .mobile-sticky-meta{font-size:.875rem;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comparison-detail .comparison-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.comparison-detail .table-hint[hidden]{display:none}
+.comparison-detail .comparison-table-scroll{max-height:none;min-height:0;height:auto;contain:none;overflow-x:auto;overflow-y:visible;overscroll-behavior:auto}
+.comparison-detail .comparison-table th,.comparison-detail .comparison-table td{padding:14px 10px}
+.comparison-detail .comparison-table thead th{padding:12px 10px 10px}
+.comparison-detail .comparison-table thead strong{font-size:18px;margin:6px 0 2px}
+.comparison-detail .comparison-table thead small,.comparison-detail .candidate-party{font-size:.875rem;line-height:1.45}
+.comparison-detail .candidate-photo,.comparison-detail .candidate-portrait{width:36px;height:36px}
+.comparison-detail .candidate-photo .ballot-number{width:19px;height:19px;font-size:.875rem}
+.comparison-detail .comparison-table .topic-divider th{padding:12px 10px}
+.comparison-detail .topic-divider h2{font-size:18px}
+.comparison-detail .mobile-question-heading th{padding:10px 0}
+.comparison-detail .row-evidence>summary,.comparison-detail .detail-quotes>summary{display:inline-flex;align-items:center;min-height:44px;padding:5px 8px 5px 0}
+.comparison-detail .text-button,.comparison-detail .table-status label{min-height:40px;display:inline-flex;align-items:center}
+}
 /* Full-width evidence reader for narrow screens. Moving the details element
    into this layer avoids forcing source text into a half-width candidate cell. */
 .mobile-reading-layer{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--color-canvas);overflow:auto;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 .mobile-reading-toolbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--color-border-subtle);background:var(--color-canvas)}
-.mobile-reading-toolbar strong{font-size:15px}
+.mobile-reading-toolbar strong{font-size:1rem}
 .mobile-reading-content{width:min(100%,720px);margin:0 auto;padding:8px 0 28px}
 .mobile-reading-content>.facet-evidence{display:block;margin:0;padding:0}
 .mobile-reading-content>.facet-evidence>summary{display:none}
 .mobile-reading-content .facet-detail{padding:18px 0;scroll-margin-top:60px}
 .mobile-reading-content .facet-detail h3{font-size:16px;line-height:1.6;margin-bottom:8px}
-.mobile-reading-content .facet-detail>p{font-size:14px;line-height:1.9}
-.mobile-reading-content .detail-quotes>summary{font-size:13px;min-height:44px;display:inline-flex;align-items:center}
-@media(min-width:700px){.mobile-reading-layer{display:none!important}}
+.mobile-reading-content .facet-detail>p{font-size:.9375rem;line-height:1.9}
+.mobile-reading-content .detail-quotes>summary{font-size:.875rem;min-height:44px;display:inline-flex;align-items:center}
+@media(min-width:700px){
+.mobile-reading-layer{display:none!important}
+}
+/* ---- 2026-12 task-first pass ---- */
+.comparison-hub-lede{margin:10px 0 0;max-width:var(--layout-reading);color:var(--color-text-secondary);font-size:1rem;line-height:1.75}
+.coverage-line{margin:8px 0 0;max-width:var(--layout-reading);font-size:.9375rem;line-height:1.7;color:var(--color-text-secondary)}
+.coverage-line .text-button{position:relative;padding:0 4px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.coverage-line .text-button::before{content:"";position:absolute;inset:-12px -4px}
+.comparison-table thead strong a{color:inherit;text-decoration:none}
+.comparison-table thead strong a:hover{color:var(--color-text-brand);text-decoration:underline;text-underline-offset:4px}
+.candidate-menu>summary,.search-control input,.comparison-toolbar .text-button{min-height:44px}
+.row-evidence>summary{min-height:32px;line-height:32px;font-weight:600}
+.view-seg{display:none}
+.comparison-table-scroll>.empty{margin:20px 0}
+.mobile-reading-toolbar strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-reading-close{flex:none;min-width:56px;min-height:44px;font-size:1rem;font-weight:600}
+@media(max-width:699px){
+.comparison-detail .table-status{flex-wrap:wrap;gap:8px 14px}
+.view-seg:not([hidden]){display:inline-flex;margin-left:auto}
+.view-seg>button{min-height:38px;padding:0 14px}
+.comparison-detail .table-hint{flex-basis:100%;margin-left:0}
+/* 逐人：同一比較項目內，每位候選人一段全寬文字 */
+.is-stacked .table-hint{display:none}
+.comparison-detail .is-stacked .mobile-sticky-head{height:36px}
+.is-stacked .mobile-sticky-head-inner{display:none}
+.is-stacked .comparison-table-scroll{overflow:visible}
+.is-stacked .comparison-table{display:block;min-width:0}
+.is-stacked .comparison-table colgroup{display:none}
+.is-stacked .comparison-table :is(tbody,tr,td,th){display:block;width:auto}
+.is-stacked .comparison-table :is(.question-label,.empty-topic th){display:none}
+.is-stacked .mobile-question-heading th{font-size:1rem;font-weight:700}
+.is-stacked .mobile-question-heading a{position:static;width:auto}
+.comparison-detail .is-stacked .comparison-table td{padding:14px 12px}
+.is-stacked .comparison-table td[data-name]::before{content:attr(data-name);display:block;margin-bottom:6px;font-size:1rem;font-weight:700;color:var(--color-text-primary)}
+.is-stacked .comparison-table :is(td.no-position,td.no-source,.empty-topic td){display:flex;align-items:baseline;gap:12px;padding-block:8px}
+.is-stacked .comparison-table :is(td.no-position,td.no-source,.empty-topic td)::before{margin:0;color:var(--color-text-muted)}
+.is-stacked .facet-highlights{font-size:16px;line-height:1.8}
+}
+@media(max-width:699px){
+body.comparison-detail .nav-item[aria-current="page"] .icon{width:46px}
+.city-switch-label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.comparison-detail .comparison-location{flex-wrap:nowrap}
+.comparison-detail .city-switch-label{margin-right:auto}
+.comparison-detail .all-races-link{white-space:nowrap}
+.comparison-detail .coverage-line .text-button{display:inline;min-height:0}
+}
+.is-empty :is(.table-hint,.view-seg,.mobile-sticky-head){display:none!important}
+
+/* ---- /compare/ hub: list first, map beside it ---- */
+.comparison-hub-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-12);align-items:start}
+.comparison-county-list h2,.comparison-map-hint{margin:0 0 var(--space-3);font-size:var(--text-heading);font-weight:700}
+.comparison-county-list ul+h2{margin-top:var(--space-6)}
+.comparison-county-list ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:var(--space-3);list-style:none}
+.county-link{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:68px;padding:10px 16px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface-raised);color:var(--color-text-primary)}
+main .county-link,main .county-link:hover{text-decoration:none}
+.county-link:hover,.county-link.is-active{border-color:var(--color-action-primary);background:var(--color-surface-brand)}
+.county-link strong{font-size:1.0625rem;line-height:1.35}
+.county-link span{font-size:.875rem;line-height:1.4;color:var(--color-text-secondary)}
+.comparison-map-stage{position:relative}
+.taiwan-map{display:block;width:100%;height:auto;max-height:min(46rem,76dvh);overflow:visible}
+.taiwan-map-region path{fill:var(--seq-1);stroke:var(--seq-4);stroke-width:.7;transition:fill var(--motion-fast)}
+.taiwan-map-region:is(:hover,:focus,.is-active) path{fill:var(--seq-3);stroke:var(--color-action-primary);stroke-width:1.2}
+.taiwan-map-region:focus{outline:none}
+.taiwan-map-label{font-family:var(--font-sans);font-size:6.6px;font-weight:700;fill:var(--color-text-primary);paint-order:stroke;stroke:var(--color-canvas);stroke-width:1.6px;stroke-linejoin:round;pointer-events:none;user-select:none}
+.taiwan-map-leader{stroke:var(--color-text-secondary);stroke-width:.6;pointer-events:none}
+.map-candidate-preview{position:absolute;z-index:8;left:0;bottom:0;width:20rem;max-width:100%;padding:16px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-lg);background:var(--color-surface-raised);box-shadow:var(--shadow-raised)}
+.map-preview-close{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;color:var(--color-text-secondary);font-size:1.4rem;line-height:1;cursor:pointer}
+.map-preview-title{margin:0 40px 12px 0;font-size:1.125rem}
+.map-preview-candidates{display:grid;gap:10px;margin:0 0 14px;list-style:none}
+.map-preview-candidate{display:flex;align-items:center;gap:10px;min-width:0}
+.map-preview-avatar{width:36px;height:36px;flex:none;border-radius:50%;object-fit:cover}
+.map-preview-candidate>span{min-width:0}
+.map-preview-candidate strong{display:block;font-size:.9375rem;line-height:1.35}
+.map-preview-candidate small{display:block;font-size:.8125rem;line-height:1.45;color:var(--color-text-secondary)}
+.map-preview-link{width:100%}
+@media(max-width:1079px){.comparison-hub-layout{grid-template-columns:minmax(0,1fr);gap:var(--space-8)}.comparison-map-stage{max-width:36rem}}
+@media(max-width:699px){
+  .comparison-county-list ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .county-link{min-height:60px;padding:8px 14px}
+  .taiwan-map{max-height:none}
+  .taiwan-map-label{font-size:8px;stroke-width:1.8px}
+  .taiwan-map-label.is-small{font-size:7px}
+  .map-candidate-preview{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:min(70dvh,560px);overflow:auto;z-index:30}
+  .map-preview-link{min-height:44px}
+}
+/* ---- detail page: provenance, summary vs. quotation, party ring ---- */
+.provenance-line{margin:10px 0 0;max-width:52rem;font-size:.9375rem;line-height:1.7;color:var(--color-text-secondary)}
+.provenance-line strong{color:var(--color-text-primary)}
+.claim-evidence blockquote{border-left:3px solid var(--color-action-primary);padding:8px 12px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--color-surface-soft);font-size:1rem;line-height:1.8}
+.claim-evidence blockquote::before{content:"原文引述";display:block;margin-bottom:2px;font-size:.8125rem;font-weight:700;color:var(--color-text-brand)}
+.facet-detail h3{font-size:1rem}
+.facet-detail>p{font-size:.9375rem}
+.candidate-photo[data-party] .candidate-portrait{box-shadow:0 0 0 2px var(--color-canvas),0 0 0 4px var(--party)}
+.mobile-sticky-photo[data-party] img{box-shadow:0 0 0 1.5px var(--color-canvas),0 0 0 3px var(--party)}
+@media(max-width:699px){
+  .mobile-reading-toolbar{gap:12px;min-height:56px}
+  .mobile-reading-close{min-height:44px}
+  .mobile-reading-content>.facet-evidence>.facet-detail:first-of-type{border-top:0;margin-top:0}
+}
+/* contains the visually hidden cell text, which otherwise widens the page */
+.comparison-table-scroll{position:relative}
+@media(max-width:360px){.comparison-detail .comparison-location{flex-wrap:wrap}}
+.comparison-hub .comparison-intro{padding-bottom:var(--space-6)}
+.detail-quotes>summary{list-style:none}
+.detail-quotes>summary::-webkit-details-marker{display:none}
+@media(max-width:699px){
+  /* 第二列：左邊提示、右邊切換 */
+  .comparison-detail .table-hint{flex:1 1 auto;order:1}
+  .view-seg:not([hidden]){order:2}
+}
+/* 展開箭頭與選單箭頭同一個圖示 */
+:is(.row-evidence,.detail-quotes,.candidate-menu)>summary::after{content:"";display:inline-block;flex:none;width:18px;height:18px;margin-left:4px;vertical-align:-4px;background:var(--icon-chevron) center/18px no-repeat;transition:transform var(--motion-fast)}
+:is(.row-evidence,.detail-quotes,.candidate-menu)[open]>summary::after{transform:rotate(180deg)}
+.provenance-line a{white-space:nowrap}
+@media(max-width:699px){
+  .prov-more{display:none}
+  .coverage-line{text-wrap:wrap}
+  .provenance-line,.coverage-line{margin-top:6px;font-size:.875rem;line-height:1.6}
+  .comparison-detail .comparison-toolbar{padding:8px 0 4px}
+  .comparison-detail .table-status{flex-wrap:nowrap;justify-content:space-between;gap:8px;padding-bottom:8px;font-size:.8125rem}
+  .comparison-detail .table-status label{gap:6px;white-space:nowrap}
+  .comparison-detail .table-hint{display:none}
+  .view-seg>button{padding:0 11px}
+}
+@media(max-width:699px){
+  .is-stacked .comparison-table td[data-name]::before{content:attr(data-name) "　" attr(data-meta)}
+  /* 目前位置只在標題捲出畫面後才出現，不占原本的版面 */
+  .comparison-detail .is-stacked .mobile-sticky-head{margin-bottom:-36px;visibility:hidden}
+  .comparison-detail .is-stacked .mobile-sticky-head.is-stuck{visibility:visible}
+}
+.menu-note{margin:0 0 6px;padding:4px 9px 8px;max-width:17rem;border-bottom:1px solid var(--color-border-subtle);font-size:.875rem;line-height:1.6;color:var(--color-text-secondary)}
+@media(max-width:699px){.comparison-detail .snapshot-line{white-space:normal;overflow:visible}}

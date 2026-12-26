@@ -27,7 +27,7 @@
   var ths = qsa("th[data-sort]", table);
   var filters = { city: "", party: "", platform: "" };
   var DEFAULT_DIR = { latest: "desc", posts: "desc", name: "asc", city: "asc" };
-  var sortKey, sortDir;
+  var sortKey, sortDir, sortChosen = false;
   var collator = window.Intl && Intl.Collator ? new Intl.Collator("zh-Hant-TW-u-co-stroke") : null;
 
   function cmp(a, b) {
@@ -50,6 +50,18 @@
       else th.removeAttribute("aria-sort");
     });
   }
+
+  // Keep the choices in the address, so Back from a detail page (or a shared link) shows the same list.
+  function remember() {
+    var url = new URL(location.href);
+    function put(k, v) { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k); }
+    ["city", "party", "platform"].forEach(function (k) { put(k, filters[k]); });
+    put("q", input && input.value.trim());
+    put("sort", sortChosen && sortKey);   // the neutral random default is never written down
+    put("dir", sortChosen && sortDir !== DEFAULT_DIR[sortKey] && sortDir);
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }
+  function chooseSort(key, dir) { sortChosen = true; applySort(key, dir); remember(); }
 
   function applyFilter() {
     var q = (input && input.value || "").trim().toLowerCase();
@@ -77,24 +89,24 @@
       qsa('[data-filter="' + key + '"]').forEach(function (c) {
         c.setAttribute("aria-pressed", c === chip ? "true" : "false");
       });
-      applyFilter();
+      applyFilter(); remember();
     });
   });
-  if (input) input.addEventListener("input", applyFilter);
+  if (input) input.addEventListener("input", function () { applyFilter(); remember(); });
   var reset = doc.querySelector("[data-reset]");
   if (reset) reset.addEventListener("click", function () {
     filters = { city: "", party: "", platform: "" };
     if (input) input.value = "";
     qsa("[data-filter]").forEach(function (c) { c.setAttribute("aria-pressed", c.dataset.value ? "false" : "true"); });
-    applyFilter();
+    applyFilter(); remember();
   });
 
-  segBtns.forEach(function (b) { b.addEventListener("click", function () { applySort(b.dataset.sortKey); }); });
+  segBtns.forEach(function (b) { b.addEventListener("click", function () { chooseSort(b.dataset.sortKey); }); });
   ths.forEach(function (th) {
     function go() {
       var key = th.dataset.sort;
       var dir = key === sortKey ? (sortDir === "asc" ? "desc" : "asc") : DEFAULT_DIR[key];
-      applySort(key, dir);
+      chooseSort(key, dir);
     }
     th.addEventListener("click", go);
     th.addEventListener("keydown", function (ev) {
@@ -111,7 +123,9 @@
     var chip = v && doc.querySelector('[data-filter="' + k + '"][data-value="' + CSS.escape(v) + '"]');
     if (chip) chip.click();
   });
-  var initial = params.get("sort");
-  applySort(DEFAULT_DIR[initial] ? initial : (Math.random() < 0.5 ? "latest" : "posts"));
+  var initial = params.get("sort"), dir = params.get("dir");
+  sortChosen = Object.prototype.hasOwnProperty.call(DEFAULT_DIR, initial);
+  applySort(sortChosen ? initial : (Math.random() < 0.5 ? "latest" : "posts"), sortChosen && (dir === "asc" || dir === "desc") ? dir : "");
   applyFilter();
+  remember();
 })();

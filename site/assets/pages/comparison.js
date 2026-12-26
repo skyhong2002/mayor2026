@@ -44,15 +44,26 @@
   input.value = params.get('q') || '';
   if (clearSearch) clearSearch.hidden = !input.value;
 
+  // Candidates without sources start hidden; the URL only records departures from that default.
+  const defaultShown = filters.filter(f => f.defaultChecked).map(f => f.dataset.candidateFilter);
+  const toggleUnsourced = document.getElementById('toggle-unsourced');
+  if (toggleUnsourced) toggleUnsourced.hidden = false;
+
   function updateColumns() {
     const shown = new Set(filters.filter(f => f.checked).map(f => f.dataset.candidateFilter));
+    setView(preferredView || (shown.size > 2 ? 'stack' : 'side'));
+    // On phones the column headers are clipped. Feed links live in the picker instead.
+    scroller.querySelectorAll('thead a').forEach(a => { a.tabIndex = mobile.matches ? -1 : 0; });
     columns.forEach(c => { c.hidden = !shown.has(c.dataset.candidate); });
     document.querySelectorAll('[data-table-span]').forEach(c => { c.colSpan = shown.size + (mobile.matches ? 0 : 1); });
-    document.getElementById('selected-candidate-count').textContent = shown.size;
+    document.getElementById('selected-candidate-count').textContent = `${shown.size} / ${filters.length}`;
+    if (toggleUnsourced) toggleUnsourced.textContent = shown.size === filters.length ? '只列有來源的' : '全部列出';
+    if (tableHint) tableHint.hidden = mobile.matches ? shown.size <= 2 : scroller.scrollWidth <= scroller.clientWidth + 2;
     scroller.style.setProperty('--candidate-count', shown.size);
     stickyHead?.style.setProperty('--candidate-count', shown.size);
     if (mobile.matches) {
-      const candidateWidth = shown.size === 1 ? '100%' : 'calc((100vw - 32px)/2)';
+      // A third candidate peeks in from the edge, which is the cue that the table scrolls sideways.
+      const candidateWidth = shown.size === 1 ? '100%' : `calc((100vw - 32px)/${shown.size > 2 ? 2.2 : 2})`;
       scroller.style.setProperty('--candidate-width', candidateWidth);
       stickyHead?.style.setProperty('--candidate-width', candidateWidth);
       scroller.scrollLeft = 0;
@@ -71,20 +82,28 @@
     if (!head) return;
     const cutoff = head.top + stickyHead.offsetHeight + 8;
     const markers = [];
-    sections.forEach(section => {
+    // Document order: a search can move topics.
+    document.querySelectorAll('.comparison-topic').forEach(section => {
       if (section.hidden) return;
       const divider = section.querySelector('.topic-divider');
       if (divider && !divider.hidden) markers.push({ node: divider, text: section.dataset.topicName || '' });
       section.querySelectorAll('.mobile-question-heading').forEach(heading => {
         if (heading.hidden) return;
         const link = heading.querySelector('a');
-        if (link) markers.push({ node: heading, text: `${section.dataset.topicName || ''} · ${link.textContent.trim()}` });
+        if (!link) return;
+        const label = `${section.dataset.topicName || ''} · ${link.textContent.trim()}`;
+        markers.push({ node: heading, text: label });
+        // One person at a time: also say whose words are on screen.
+        if (app.classList.contains('is-stacked')) heading.nextElementSibling.querySelectorAll('td[data-name]').forEach(cell => {
+          if (!cell.hidden) markers.push({ node: cell, text: `${cell.dataset.name}｜${link.textContent.trim()}` });
+        });
       });
     });
     let current = markers[0];
     markers.forEach(marker => {
       if (marker.node.getBoundingClientRect().top <= cutoff) current = marker;
     });
+    stickyHead.classList.toggle('is-stuck', head.top < 1);
     if (current?.text) stickyContext.textContent = `正在閱讀：${current.text}`;
   }
 
@@ -94,6 +113,10 @@
   function restoreSearchOpen(detail) {
     if (detail?.dataset.searchOpened) { detail.open = false; delete detail.dataset.searchOpened; }
   }
+
+  // The address of the page itself, without counting the evidence reader's own history entry.
+  let pageURL = location.href;
+  const setPageURL = url => { history.replaceState(null, '', url); pageURL = location.href; };
 
   function update(writeURL = true) {
     const query = input.value.trim().toLocaleLowerCase();
@@ -117,7 +140,9 @@
       let matches = 0;
       questions.forEach(q => {
         const candidateCount = q.dataset.claimCandidates ? q.dataset.claimCandidates.split(',').filter(id => shownCandidates.has(id)).length : 0;
-        q.hidden = (!!query && !q.dataset.search.includes(query)) || (comparable.checked && candidateCount < 2);
+        // Only the people on screen can match; a row must not stay for words of somebody who was deselected.
+        const matchesQuery = !query || q.dataset.search.includes(query) || Array.from(q.querySelectorAll('td[data-search]')).some(cell => !cell.hidden && cell.dataset.search.includes(query));
+        q.hidden = !matchesQuery || (comparable.checked && candidateCount < 2);
         const titleMatches = !query || q.querySelector('.question-label a').textContent.toLocaleLowerCase().includes(query);
         q.querySelectorAll('.facet-detail').forEach(detail => {
           detail.hidden = !!query && !titleMatches && !detail.dataset.detailSearch.includes(query);
@@ -128,8 +153,13 @@
         });
         const detailList = q.querySelectorAll('.facet-evidence');
         detailList.forEach(list => {
-          if (query && Array.from(list.querySelectorAll('.facet-detail')).some(d => !d.hidden)) openForSearch(list);
-          else restoreSearchOpen(list);
+          const details = Array.from(list.querySelectorAll('.facet-detail'));
+          if (query && details.some(d => !d.hidden)) openForSearch(list);
+          else {
+            restoreSearchOpen(list);
+            // The row matched by topic, candidate or key point only: keep its evidence readable.
+            details.forEach(d => { d.hidden = false; });
+          }
         });
         q.previousElementSibling.hidden = q.hidden;
         if (!q.hidden) matches++;
@@ -137,8 +167,16 @@
       section.hidden = !matchesTopic || !matches;
       if (!section.hidden) count += matches;
     });
+    // While searching, topics whose title or key points match come before ones matched only in quotations.
+    const table = scroller.querySelector('table');
+    const direct = section => Array.from(section.querySelectorAll('.comparison-question:not([hidden])')).some(q =>
+      Array.from(q.querySelectorAll('.question-label, td:not([hidden]) .facet-highlights')).some(n => n.textContent.toLocaleLowerCase().includes(query)));
+    const wanted = query ? [...sections.filter(s => !s.hidden && direct(s)), ...sections.filter(s => s.hidden || !direct(s))] : sections;
+    if (wanted.some((s, i) => s !== table.tBodies[i])) wanted.forEach(s => table.append(s));
+    window.MO?.highlight(scroller, query ? [query] : []);
     document.getElementById('result-count').textContent = `${count} 個比較項目`;
     document.getElementById('comparison-no-results').hidden = count !== 0;
+    app.classList.toggle('is-empty', count === 0);
     if (clearSearch) clearSearch.hidden = !input.value.trim();
     if (writeURL) {
       const url = new URL(location.href);
@@ -147,13 +185,40 @@
       query ? url.searchParams.set('q', input.value.trim()) : url.searchParams.delete('q');
       comparable.checked ? url.searchParams.set('compare', '1') : url.searchParams.delete('compare');
       const selected = filters.filter(f => f.checked).map(f => f.dataset.candidateFilter);
-      selected.length === filters.length ? url.searchParams.delete('candidates') : url.searchParams.set('candidates', selected.join(','));
-      history.replaceState(null, '', url);
+      selected.join() === defaultShown.join() ? url.searchParams.delete('candidates') : url.searchParams.set('candidates', selected.join(','));
+      setPageURL(url);
     }
+  }
+  toggleUnsourced?.addEventListener('click', () => {
+    const showAll = filters.some(f => !f.checked);
+    filters.forEach(f => { f.checked = showAll || f.defaultChecked; });
+    updateColumns(); update();
+  });
+
+  // Phones: two half-width columns to compare, or one full-width block per person to read.
+  const viewSeg = document.querySelector('.view-seg');
+  const viewButtons = Array.from(document.querySelectorAll('[data-compare-view]'));
+  let preferredView;
+  const setView = view => {
+    app.classList.toggle('is-stacked', view === 'stack');
+    viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.compareView === view)));
+  };
+  if (viewSeg) {
+    try { preferredView = localStorage.getItem('moCompareView'); } catch { /* private mode */ }
+    viewSeg.hidden = false;
+    viewButtons.forEach(b => b.addEventListener('click', () => {
+      preferredView = b.dataset.compareView;
+      setView(preferredView);
+      try { localStorage.setItem('moCompareView', preferredView); } catch { /* private mode */ }
+      scroller.scrollLeft = 0;
+      if (stickyHeadInner) stickyHeadInner.style.transform = 'translateX(0)';
+      resetScroll();
+      updateStickyContext();
+    }));
   }
   topicFilters.forEach(f => f.addEventListener('change', () => { update(); resetScroll(); }));
   document.getElementById('all-topics').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); update(); resetScroll(); });
-  document.getElementById('reset-comparison').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); input.value = ''; comparable.checked = false; update(); resetScroll(); });
+  document.getElementById('reset-comparison').addEventListener('click', () => { topicFilters.forEach(f => { f.checked = false; }); input.value = ''; comparable.checked = false; update(); resetScroll(); input.focus({ preventScroll: true }); });
   input.addEventListener('input', () => { update(); resetScroll(true); });
   comparable.addEventListener('change', () => { update(); resetScroll(); });
   clearSearch?.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
@@ -219,14 +284,15 @@
     const inComparisonRow = a.closest('.comparison-question,.mobile-question-heading');
     if (inComparisonRow) {
       event.preventDefault();
-      history.replaceState(null, '', a.getAttribute('href'));
+      setPageURL(a.getAttribute('href'));
       requestAnimationFrame(() => revealHash(true));
     } else requestAnimationFrame(() => revealHash());
   }));
   window.addEventListener('hashchange', revealHash);
   updateColumns();
   update(false);
-  if (location.hash) revealHash();
+  // Reloading the reader must not replace its history entry with a topic filter.
+  if (location.hash) revealHash(!!history.state?.evidence);
 
   // Keep the current issue visible while a long policy row is being read.
   updateStickyContext();
@@ -239,30 +305,45 @@
   let evidencePlaceholder = null;
   let readingLayer = null;
   let previousBodyOverflow = '';
-  const closeEvidence = () => {
+  const pageParts = () => Array.from(document.body.children).filter(node => node !== readingLayer && node.tagName !== 'SCRIPT' && !node.classList.contains('toast'));
+  const closeEvidence = (fromHistory = false, keepOpen = false) => {
     if (!activeEvidence) return;
-    activeEvidence.open = false;
-    if (evidencePlaceholder?.parentNode) evidencePlaceholder.parentNode.insertBefore(activeEvidence, evidencePlaceholder.nextSibling);
-    evidencePlaceholder?.remove();
-    activeEvidence.classList.remove('mobile-reading-portal');
+    const detail = activeEvidence;
     activeEvidence = null;
+    detail.open = keepOpen;
+    if (evidencePlaceholder?.parentNode) evidencePlaceholder.parentNode.insertBefore(detail, evidencePlaceholder.nextSibling);
+    evidencePlaceholder?.remove();
+    detail.classList.remove('mobile-reading-portal');
     evidencePlaceholder = null;
     if (readingLayer) readingLayer.hidden = true;
+    pageParts().forEach(node => { node.inert = false; });
+    if (siteNav) siteNav.inert = document.body.classList.contains('comparison-reading');
     document.body.style.overflow = previousBodyOverflow;
     document.body.classList.remove('mobile-evidence-open');
+    detail.querySelector('summary')?.focus({ preventScroll: true });
+    // The reader added one history entry so the phone's back gesture closes it.
+    if (!fromHistory && history.state?.evidence) history.back();
   };
-  const openEvidence = detail => {
+  const evidenceKey = detail => [detail.closest('.comparison-question')?.id, detail.closest('td')?.dataset.candidate].join('|');
+  const openEvidence = (detail, addEntry = true) => {
     if (!mobile.matches || !detail || activeEvidence === detail) return;
-    closeEvidence();
+    closeEvidence(true);
     readingLayer ||= (() => {
       const layer = document.createElement('div');
       layer.className = 'mobile-reading-layer';
       layer.hidden = true;
-      layer.innerHTML = '<div class="mobile-reading-toolbar"><strong>細項與原文</strong><button type="button" class="text-button mobile-reading-close">完成</button></div><div class="mobile-reading-content"></div>';
-      layer.querySelector('.mobile-reading-close').addEventListener('click', closeEvidence);
+      layer.setAttribute('role', 'dialog');
+      layer.setAttribute('aria-modal', 'true');
+      layer.setAttribute('aria-labelledby', 'mobile-reading-title');
+      layer.innerHTML = '<div class="mobile-reading-toolbar"><strong id="mobile-reading-title"></strong><button type="button" class="text-button mobile-reading-close">關閉</button></div><div class="mobile-reading-content"></div>';
+      layer.querySelector('.mobile-reading-close').addEventListener('click', () => closeEvidence());
       document.body.append(layer);
       return layer;
     })();
+    const key = evidenceKey(detail);
+    const cell = detail.closest('td');
+    const topic = cell?.parentElement.querySelector('.question-label')?.textContent.trim();
+    readingLayer.querySelector('#mobile-reading-title').textContent = [cell?.dataset.name, topic].filter(Boolean).join('：') || '細項與原文';
     evidencePlaceholder = document.createComment('facet evidence position');
     detail.parentNode.insertBefore(evidencePlaceholder, detail);
     readingLayer.querySelector('.mobile-reading-content').append(detail);
@@ -271,9 +352,27 @@
     activeEvidence = detail;
     previousBodyOverflow = document.body.style.overflow;
     readingLayer.hidden = false;
+    readingLayer.scrollTop = 0;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('mobile-evidence-open');
+    pageParts().forEach(node => { node.inert = true; });
+    readingLayer.querySelector('.mobile-reading-close').focus({ preventScroll: true });
+    // The entry says whose evidence it is, so Forward (or a reload) can show it again.
+    if (addEntry) history.pushState({ evidence: key }, '');
+    else history.replaceState({ evidence: key }, '', pageURL);
   };
+  const restoreEvidence = () => {
+    const key = history.state?.evidence;
+    if (!key) { closeEvidence(true); pageURL = location.href; return; }
+    const detail = Array.from(document.querySelectorAll('td .facet-evidence')).find(d => evidenceKey(d) === key);
+    if (detail && activeEvidence === detail) return;
+    // Nothing to show on a wide screen, or for a person or topic filtered out since: skip the entry.
+    if (!mobile.matches || !detail || detail.closest('[hidden]')) history.back();
+    else openEvidence(detail, false);
+  };
+  window.addEventListener('popstate', restoreEvidence);
+  mobile.addEventListener('change', () => { if (!mobile.matches) closeEvidence(false, true); });
+  if (history.state?.evidence) restoreEvidence();
   document.querySelectorAll('.facet-evidence').forEach(detail => {
     detail.addEventListener('click', event => {
       const summary = event.target.closest('summary');
@@ -289,7 +388,7 @@
   });
   window.addEventListener('keydown', event => { if (event.key === 'Escape') closeEvidence(); });
 
-  // On the comparison page, hide the global bottom navigation while reading
+  // On a phone's comparison page, hide the global bottom navigation while reading
   // downward so the policy table is the only persistent focus. It returns as
   // soon as the reader scrolls up or reaches the top.
   if (document.body.classList.contains('comparison-detail')) {
@@ -297,6 +396,12 @@
     let direction = 0;
     let distance = 0;
     let scrollTick = false;
+    const setReading = on => {
+      document.body.classList.toggle('comparison-reading', on);
+      if (siteNav) siteNav.inert = on;
+    };
+    // On wide screens the navigation is a sidebar that stays in view, so it must stay usable.
+    mobile.addEventListener('change', () => { if (!mobile.matches) setReading(false); });
     const syncReadingChrome = () => {
       const current = window.scrollY;
       const delta = current - lastScrollY;
@@ -305,11 +410,9 @@
       direction = nextDirection;
       distance += Math.abs(delta);
       if (current <= 12 || (direction < 0 && distance >= 32)) {
-        document.body.classList.remove('comparison-reading');
-        if (siteNav) siteNav.inert = false;
-      } else if (direction > 0 && distance >= 24) {
-        document.body.classList.add('comparison-reading');
-        if (siteNav) siteNav.inert = true;
+        setReading(false);
+      } else if (mobile.matches && direction > 0 && distance >= 24) {
+        setReading(true);
       }
       lastScrollY = current;
       scrollTick = false;

@@ -31,10 +31,10 @@ ROLE_LABELS = {
     "campaign": "競選", "personal": "個人", "incumbent": "現任職務",
     "party": "政黨", "affiliated": "關聯",
 }
-VERIFICATION_LABELS = {"first_party": "第一方", "cross_ref": "交叉比對", "unverified": "未驗證"}
+VERIFICATION_LABELS = {"first_party": "官方直連", "cross_ref": "交叉查證", "unverified": "未驗證"}
 VERIFICATION_HINTS = {
     "first_party": "由候選人官網或官方頁面直接連結確認",
-    "cross_ref": "由多個公開來源交叉比對確認",
+    "cross_ref": "由多個公開來源交叉查證確認",
     "unverified": "尚未取得足夠佐證，僅供參考",
 }
 # status.json sources[].status → (badge state, label)
@@ -172,6 +172,9 @@ def _profile_head(c: dict[str, Any], accounts: list[dict[str, Any]], post_counts
         S.render_chip(_party_label(c), party=c.get("party") or "", soft=True),
         S.render_chip(S.city_label(city, False), href=f"/?city={city}", city=city, soft=True),
     ]
+    ballot = None if compact else S.mayor_ballot(city, cid)
+    if ballot:
+        chips.insert(0, f'<a class="cand-ballot" href="{S.esc(ballot[1])}" title="選委會公告號次"><span class="cand-ballot-no">{ballot[0]}</span>號</a>')
     acct_chips = []
     if not compact:
         for a in accounts:
@@ -221,20 +224,21 @@ def _stat_tiles(posts: list[dict[str, Any]], latest_iso: Any, now: dt.datetime) 
               f'{S.esc(S.rel_time_tpe(latest_iso, now))}</time>・GMT+8</span>'
               if S.parse_ts(latest_iso) else '<span class="stat-value">—</span><span class="stat-hint">尚無資料</span>')
     tiles = [
-        (f"{total:,}", "已收錄貼文", "僅含 AI 已分類的公開貼文"),
-        (f"{recent:,}", "近 7 天", f"前 7 天 {prev:,} 則"),
-        (_pct(self_n, classified), "主動發文比", f"{self_n:,} 則"),
-        (_pct(resp_n, classified), "回應他方觀點比", f"{resp_n:,} 則"),
+        (f"{total:,}", "已收錄貼文", "僅含 AI 已分類的公開貼文", '<a href="/about/#counts">各頁則數為何不同</a>'),
+        (f"{recent:,}", "近 7 天", f"前 7 天 {prev:,} 則", ""),
+        (_pct(self_n, classified), "主動發文比", f"{self_n:,} 則", ""),
+        (_pct(resp_n, classified), "回應他方觀點比", f"{resp_n:,} 則", ""),
     ]
     html = "".join(
         f'<div class="stat-tile"><span class="stat-value">{v}</span><span class="stat-label">{l}</span>'
-        f'<span class="stat-hint">{S.esc(h)}</span></div>' for v, l, h in tiles
+        f'<span class="stat-hint">{S.esc(h)}{"。" + extra if extra else ""}</span></div>' for v, l, h, extra in tiles
     )
     html += f'<div class="stat-tile"><span class="stat-label">最新發文</span>{latest}</div>'
     return f'<section class="cand-stats" aria-label="概覽">{html}</section>'
 
 
 def _topics_card(data, cid: str) -> str:
+    counts = Counter(t for p in data.posts_for(cid) for t in (p.get("topics") or []))
     spec = next((r for r in data.spectrum if r.get("candidateId") == cid), None) or {}
     props = sorted(((t, v) for t, v in (spec.get("topicProportions") or {}).items() if t != "生活" and v > 0),
                    key=lambda kv: -kv[1])
@@ -255,7 +259,7 @@ def _topics_card(data, cid: str) -> str:
                 f'<a class="meter-label" href="/spectrum/{slug}/">{S.esc(topic)}</a>'
                 f'<div class="meter" role="img" aria-label="{S.esc(topic)} {value:.0%}">'
                 f'<span class="meter-fill" style="--v:{value / top:.4f}"></span></div>'
-                f'<span class="meter-value">{value:.0%}</span></div>'
+                f'<span class="meter-value"><strong>{value:.0%}</strong><small>{counts.get(topic, 0):,} 則</small></span></div>'
                 + (f'<div class="cand-kws" aria-label="{S.esc(topic)} 關鍵字">{kw_html}</div>' if kw_html else "")
                 + "</li>"
             )
@@ -264,8 +268,8 @@ def _topics_card(data, cid: str) -> str:
         '<section class="card cand-card" aria-labelledby="cand-topics-h">'
         '<div class="section-head"><h2 id="cand-topics-h">議題比例</h2>'
         '<a class="link-more" href="/spectrum/">議題光譜 →</a></div>'
-        '<p class="cand-note">各議題占已分類貼文的比例（不含「生活」），條長以最高議題為滿格；'
-        '關鍵字為該議題貼文中的命中次數。</p>'
+        '<p class="cand-note">百分比＝該議題的 AI 分類分數占全部議題分數（不含「生活」）的比例，不是貼文數的百分比；'
+        '一則貼文可同時屬於多個議題，則數會重複計算。條長以最高議題為滿格，關鍵字為命中次數。</p>'
         f"{inner}</section>"
     )
 
@@ -325,13 +329,15 @@ def _filters(posts: list[dict[str, Any]]) -> str:
     return (
         '<form class="cand-filters card" role="search" aria-label="篩選貼文" onsubmit="return false">'
         '<div class="cand-filters-head"><h2 class="section-title">篩選</h2>'
+        '<button class="btn btn-sm cand-filter-toggle" type="button" aria-expanded="true" aria-controls="cand-filter-rows" hidden>'
+        '<span data-toggle-label>更多條件</span></button>'
         '<button class="btn btn-sm btn-ghost" type="reset" data-clear hidden>清除</button></div>'
         '<label class="sr-only" for="cand-q">關鍵字</label>'
-        '<input class="input" id="cand-q" type="search" name="q" placeholder="搜尋貼文內容" autocomplete="off">'
-        f'<div class="filter-row"><span class="filter-label">動機</span>{seg}</div>'
+        '<input class="input" id="cand-q" type="search" name="q" placeholder="搜尋貼文" autocomplete="off">'
+        f'<div class="cand-filter-rows" id="cand-filter-rows"><div class="filter-row"><span class="filter-label">動機</span>{seg}</div>'
         f'<div class="filter-row"><span class="filter-label">平台</span><div class="chips" data-group="platform">{"".join(plat_chips)}</div></div>'
         f'<div class="filter-row"><span class="filter-label">議題</span><div class="chips" data-group="topic">{"".join(topic_chips)}</div></div>'
-        '<p class="cand-note">議題可複選（符合任一即顯示）。議題與動機由 AI 分類，僅供參考。</p>'
+        '<p class="cand-note">議題可複選（符合任一即顯示）。議題與動機由 AI 分類，僅供參考。</p></div>'
         "</form>"
     )
 
@@ -359,18 +365,21 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
     latest_iso = next((p.get("postedAt") for p in posts if p.get("postedAt")), None) or c.get("latestPostAt")
     city_full = S.city_label(city, False)
 
+    roster = S.mayor_roster_path(city)
     actions = (
-        f'<a class="btn btn-sm" href="/feeds/{cid}.xml">{S.icon("rss")}RSS</a>'
-        f'<a class="btn btn-sm" href="/api/posts/{cid}.json">{S.icon("json")}JSON</a>'
-        f'<a class="btn btn-sm btn-ghost" href="/source/{cid}/">{S.icon("status")}帳號驗證</a>'
-        f'<a class="btn btn-sm btn-ghost cand-jump" href="#cand-feed-h">{S.icon("filter")}時間軸與篩選</a>'
+        f'<a class="btn btn-sm btn-primary" href="/compare/{city}/">{S.icon("match")}{S.esc(city_full)}長政見比較</a>'
+        + (f'<a class="btn btn-sm" href="{roster}">{S.icon("ballot")}號次與公告</a>' if roster else "")
+        + f'<a class="btn btn-sm btn-ghost" href="/source/{cid}/">{S.icon("status")}帳號驗證</a>'
+        f'<a class="btn btn-sm btn-ghost" href="/feeds/{cid}.xml">{S.icon("rss")}RSS</a>'
+        f'<a class="btn btn-sm btn-ghost" href="/api/posts/{cid}.json">{S.icon("json")}JSON</a>'
     )
     hero = _profile_head(c, accounts, post_counts, False, actions, f"{city_full}長候選人")
 
     ctx = data.post_ctx(show_city=False)
     ssr = "".join(S.render_post(p, ctx) for p in posts[:SSR_POSTS])
     if not posts:
-        ssr = S.render_empty("尚無資料", "目前還沒有收錄這位候選人的公開貼文。")
+        ssr = S.render_empty("尚未收錄貼文", "資料可能正在重建，或本站還沒有收錄到；不代表候選人沒有發文。",
+                             '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     more_hidden = "" if len(posts) > SSR_POSTS else " hidden"
     timeline = (
         f'<section class="section cand-timeline" aria-labelledby="cand-feed-h" data-candidate="{S.esc(cid)}" '
@@ -393,11 +402,15 @@ def _candidate_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], pos
         hero
         + _stat_tiles(posts, latest_iso, now)
         # ≥1400px: timeline + filters lead under the stats, rhythm/topics form a right rail.
+        # <1400px: posts lead and the two charts sit behind a switch (without JS both stay visible).
+        + '<div class="seg cand-views" role="group" aria-label="切換內容" hidden>'
+          f'<button type="button" data-cand-view="posts" aria-pressed="true">貼文<span class="chip-count">{len(posts):,}</span></button>'
+          '<button type="button" data-cand-view="stats" aria-pressed="false">議題比例與節奏</button></div>'
         + '<div class="cand-layout">'
         + f'<div class="cand-grid">{_activity_card(posts, now)}{_topics_card(data, cid)}</div>'
         + timeline + "</div>"
         + f'<p class="snapshot">資料快照：{S.esc(S.fmt_time_tpe(now.isoformat(), True))}（GMT+8）・'
-          '本站為非官方觀測站，所有貼文皆連回原文。</p>'
+          '本站為非官方觀測站，所有貼文皆連回原文。<a href="/about/#counts">各頁則數為何不同</a></p>'
     )
 
     party = _party_label(c)
@@ -471,7 +484,7 @@ def _source_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], post_c
             badge = S.render_badge(state, blabel)
         else:
             badge = S.render_badge("paused", "無狀態資料")
-        reason = st.get("reason") or ""
+        reason = S.plain_reason(st.get("reason"), post_counts.get(aid, 0))
         if reason:
             badge += f'<p class="src-reason">{S.esc(reason)}</p>'
         count = post_counts.get(aid, 0)
@@ -493,7 +506,7 @@ def _source_page(data, c: dict[str, Any], accounts: list[dict[str, Any]], post_c
             f'<td class="src-c-status">{badge}</td><td class="num" data-label="已收錄">{count_html}</td>'
             f'<td class="num" data-label="最近成功抓取">{_time_html(st.get("lastSuccess"))}</td>'
             f'<td class="num" data-label="最新內容">{_time_html(latest_iso)}</td>'
-            f'<td class="src-err-cell" data-label="目前錯誤">{err_html}</td></tr>'
+            f'<td class="src-err-cell{"" if err else " is-empty"}" data-label="目前錯誤">{err_html}</td></tr>'
         )
     if rows:
         table = ('<div class="table-wrap"><table class="table src-table"><thead><tr>'

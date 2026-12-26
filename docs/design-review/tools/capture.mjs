@@ -75,7 +75,7 @@ if (mode === 'site') {
       await page.goto(base + state.path, { waitUntil: hang ? 'domcontentloaded' : 'networkidle', timeout: 45000 }).catch(() => {});
       await page.waitForTimeout(hang ? 1500 : 500);
       for (const selector of state.click || []) {
-        await page.locator(selector).first().click({ timeout: 5000 }).catch((e) => console.warn(state.id, 'click failed', selector, e.message.split('\n')[0]));
+        await page.locator(selector).first().click({ timeout: 5000 }).catch((e) => state.optionalClick || console.warn(state.id, 'click failed', selector, e.message.split('\n')[0]));
         await page.waitForTimeout(400);
       }
       if (!hang) await settle(page, size.maxHeight);

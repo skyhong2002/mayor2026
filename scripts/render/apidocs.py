@@ -28,7 +28,8 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
 
 
 def _link(path: str) -> str:
-    return f'<a href="{S.esc(path)}"><code>{S.esc(path)}</code></a>'
+    # Long paths wrap after a slash, never inside a word.
+    return f'<a href="{S.esc(path)}"><code>{S.esc(path).replace("/", "/<wbr>")}</code></a>'
 
 
 POST_FILTER_ROWS = [

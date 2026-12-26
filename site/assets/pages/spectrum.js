@@ -51,13 +51,14 @@
     function tsOf(v) { var t = v ? Date.parse(v) : NaN; return isNaN(t) ? 0 : t; }
     function step(v) {
       if (!(v > 0)) return 0;
+      v = Math.floor(v * 100 + 0.5) / 100;   // same rounding as the printed %
       var s = 1;
       for (var i = 0; i < bins.length; i++) if (v >= bins[i]) s++;
       return s;
     }
 
     function compute() {
-      var cutoff = state.range ? Date.now() - state.range * 86400000 : null;
+      var cutoff = state.range ? (tsOf(boot.snapshotAt) || Date.now()) - state.range * 86400000 : null;
       var per = {};
       var intentCounts = {};
       indexPosts.forEach(function (post) {
@@ -101,14 +102,19 @@
       });
     }
 
-    function identity(c, count) {
+    function topNote(props, count) {   // _top_note() in spectrum.py
+      var r6 = function (t) { return Math.round(props[t] * 1e6); };
+      var best = Object.keys(props).sort(function (a, b) { return r6(b) - r6(a) || boot.topics.indexOf(a) - boot.topics.indexOf(b); })[0];
+      return best && count >= 30 ? '<span class="spectrum-top">最高 ' + esc(best) + " " + pct(props[best]) + "</span>" : "";
+    }
+    function identity(c, count, note) {
       return '<a class="spectrum-identity" href="/' + esc(c.city) + "/" + esc(c.id) + '/">' + MO.avatarHTML(c, "sm") +
         '<span class="spectrum-who-text"><strong>' + esc(c.name) + '</strong><span class="spectrum-who-meta">' +
-        esc(c.party || "無黨籍") + " · " + fmtN(count) + " 則</span></span></a>";
+        '<span class="spectrum-who-party">' + esc(c.party || "無黨籍") + " · </span>" + fmtN(count) + ' 則' + (state.excluded[boot.fallback] ? '<span class="sr-only">（不含生活類）</span>' : "") + '</span>' + (count > 0 && count < 30 ? '<span class="spectrum-few">樣本少</span>' : "") + (note || "") + "</span></a>";
     }
 
     function ordered(ids) { return ids.filter(function (id) { return cands[id]; }).sort(SORTS[state.sort]); }
-    function cityLabel(id) { return (MO.CITY_SHORT[id] || id) + "市"; }
+    function cityLabel(id) { return MO.CITY_LABELS[id] || id; }
 
     function tableHTML(res, topics) {
       var head = topics.map(function (t) {
@@ -118,7 +124,7 @@
       boot.cities.forEach(function (city) {
         var ids = ordered(city.candidateIds);
         if (!ids.length) return;
-        rows += '<tr class="spectrum-city-row"><th colspan="' + (topics.length + 1) + '" scope="rowgroup"><span class="spectrum-city-label chip-city" data-city="' +
+        rows += '<tr class="spectrum-city-row" data-city-row="' + esc(city.id) + '"><th colspan="' + (topics.length + 1) + '" scope="rowgroup"><span class="spectrum-city-label chip-city" data-city="' +
           esc(city.id) + '">' + esc(cityLabel(city.id)) + "</span></th></tr>";
         ids.forEach(function (cid) {
           var c = cands[cid];
@@ -126,7 +132,8 @@
           var props = entry.props;
           var keys = Object.keys(props);
           var rowMax = 0;
-          keys.forEach(function (t) { if (props[t] > rowMax) rowMax = props[t]; });
+          var few = entry.count > 0 && entry.count < 30;   // SMALL_SAMPLE in spectrum.py
+          if (!few) keys.forEach(function (t) { if (props[t] > rowMax) rowMax = props[t]; });
           var cells = topics.map(function (t) {
             if (!keys.length) return '<td class="spectrum-cell" data-step="0"><span aria-label="無資料">—</span></td>';
             var v = props[t] || 0;
@@ -135,7 +142,7 @@
             return '<td class="spectrum-cell' + (isMax ? " spectrum-cell-max" : "") + '" data-step="' + step(v) + '" title="' + esc(title) + '">' +
               (v > 0 ? pct(v) : "·") + "</td>";
           }).join("");
-          rows += '<tr data-candidate="' + esc(cid) + '"><th scope="row" class="spectrum-who">' + identity(c, entry.count) + "</th>" + cells + "</tr>";
+          rows += '<tr data-candidate="' + esc(cid) + '"' + (few ? ' class="is-few"' : "") + '><th scope="row" class="spectrum-who">' + identity(c, entry.count, topNote(props, entry.count)) + "</th>" + cells + "</tr>";
         });
       });
       return '<div class="spectrum-scroll" tabindex="0" role="region" aria-label="議題光譜熱圖（可橫向捲動）">' +
@@ -173,7 +180,8 @@
       var scrollLeft = scroller ? scroller.scrollLeft : 0;
       if (!topics.length) {
         view.innerHTML = '<div class="empty"><p class="empty-title">目前的篩選條件下沒有任何議題資料</p>' +
-          '<p class="empty-body">試著放寬時間範圍，或恢復部分議題與發文動機。</p></div>';
+          '<p class="empty-body">試著放寬時間範圍，或恢復部分議題與發文動機。</p>' +
+          '<button class="btn btn-sm" type="button" data-spectrum-reset>恢復預設條件</button></div>';
         return;
       }
       view.innerHTML = tableHTML(result, topics) + cardsHTML(result);
@@ -246,7 +254,8 @@
         return indexPosts;
       }).catch(function (err) {
         indexPromise = null;
-        setStatus("無法取得議題索引，請稍後再試。", false);
+        setStatus('<span><strong>無法取得議題索引</strong>，下方仍是先前的結果，尚未套用目前的篩選。</span>' +
+          '<button class="btn btn-sm" type="button" data-retry>重試</button>', false);
         if (window.console) console.warn("spectrum: topic-index failed", err);
         throw err;
       });
@@ -268,6 +277,7 @@
     controls.addEventListener("click", function (ev) {
       var b = ev.target.closest("button");
       if (!b || !controls.contains(b)) return;
+      if (b.hasAttribute("data-retry")) { recompute(); return; }
       if (b.hasAttribute("data-range")) {
         var r = +b.getAttribute("data-range");
         if (r === state.range) return;
@@ -288,6 +298,36 @@
         syncControls();
         render();
       }
+    });
+
+    // Phones: the county jump stays, other conditions fold so the heatmap starts on the first screen.
+    var fold = doc.createElement("button");
+    fold.type = "button"; fold.className = "btn btn-sm spectrum-fold"; fold.textContent = "篩選與排序";
+    fold.setAttribute("aria-expanded", "false");
+    controls.classList.add("is-folded");
+    controls.insertBefore(fold, controls.firstChild);
+    fold.addEventListener("click", function () {
+      var open = !controls.classList.toggle("is-folded");
+      fold.setAttribute("aria-expanded", String(open));
+      fold.textContent = open ? "收合" : "篩選與排序";
+    });
+    var jump = doc.getElementById("spectrum-city");
+    if (jump) {
+      MO.qs(".spectrum-jump", controls).hidden = false;
+      jump.addEventListener("change", function () {
+        var row = jump.value && MO.qs('[data-city-row="' + jump.value + '"]', view);
+        if (!row) return;
+        MO.qsa(".is-target", view).forEach(function (r) { r.classList.remove("is-target"); });
+        row.classList.add("is-target");
+        row.scrollIntoView({ block: "start" });
+      });
+    }
+    view.addEventListener("click", function (ev) {
+      if (!ev.target.closest("[data-spectrum-reset]")) return;
+      state.range = 0; state.excluded = {}; state.excluded[boot.fallback] = true; state.excludedIntents = {};
+      recompute();
+      var first = MO.qs("[data-control=range] button", controls);
+      if (first) first.focus();
     });
 
     // Neutral default ordering: SSR is sorted by 最新更新; re-pick at random per load.
@@ -382,6 +422,7 @@
         updateMore();
       });
     }
+    var syncPick = function () {};   // set below when the picker is long enough to narrow
     function refilter() {
       token += 1;
       var my = token;
@@ -390,6 +431,7 @@
         var cid = c.getAttribute("data-candidate");
         c.setAttribute("aria-pressed", String(cid ? !!selected[cid] : !selectedIds().length));
       });
+      syncPick();
       feed.innerHTML = "";
       shown = 0;
       setStatus("正在篩選貼文…");
@@ -405,6 +447,42 @@
         if (my === token) busy = false;
         updateMore();
       });
+    }
+
+    // 60 candidates: narrow the picker by county, and fold a long list.
+    var PICK_LEAD = 12;
+    var cities = [];
+    chips.forEach(function (c) { var s = c.getAttribute("data-city"); if (s && cities.indexOf(s) === -1) cities.push(s); });
+    if (picker && chips.length - 1 > PICK_LEAD && cities.length > 1) {
+      cities.sort(function (a, b) { return MO.CITY_ORDER.indexOf(a) - MO.CITY_ORDER.indexOf(b); });
+      var sel = doc.createElement("select"), all = doc.createElement("button"), unfolded = false;
+      sel.className = "select"; sel.setAttribute("aria-label", "依縣市縮小候選人選單");
+      sel.innerHTML = '<option value="">全部縣市</option>' + cities.map(function (s) {
+        return '<option value="' + esc(s) + '">' + esc(MO.CITY_LABELS[s] || s) + "</option>";
+      }).join("");
+      all.type = "button"; all.className = "btn btn-sm btn-ghost";
+      syncPick = function () {
+        var n = 0, folded = 0, focused = doc.activeElement;
+        chips.forEach(function (c) {
+          var cid = c.getAttribute("data-candidate");
+          if (!cid) return;
+          var fits = !sel.value || c.getAttribute("data-city") === sel.value;
+          var show = fits && (sel.value || unfolded || n < PICK_LEAD);
+          if (fits) n++;
+          if (fits && !show && !selected[cid]) folded++;
+          c.hidden = !(show || selected[cid]);   // a chosen candidate never disappears
+        });
+        all.hidden = !!sel.value || (!folded && !unfolded);
+        all.textContent = unfolded ? "收合" : "再顯示 " + folded + " 位";
+        all.setAttribute("aria-expanded", String(unfolded));
+        if (focused && focused.hidden && picker.contains(focused)) sel.focus({ preventScroll: true });
+      };
+      sel.addEventListener("change", syncPick);
+      all.addEventListener("click", function () { unfolded = !unfolded; syncPick(); });
+      var chipBox = MO.qs(".chips", picker);
+      picker.insertBefore(sel, chipBox);
+      chipBox.appendChild(all);
+      syncPick();
     }
 
     if (moreBtn) moreBtn.addEventListener("click", loadMore);

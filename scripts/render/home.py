@@ -74,7 +74,8 @@ def story_strip(data) -> str:
             if ref - stamp > BADGE_WINDOW:
                 break
             recent += 1
-        badge = (f'<span class="story-badge" aria-hidden="true">{recent}</span>' if recent else "")
+        # Worded, below the name: a bare number on a portrait reads as a ballot number on an election site.
+        fresh = f'<span class="story-new" aria-hidden="true">{recent} 則新</span>' if recent else ""
         src = S.asset_abs(c.get("avatarUrl"))
         img = (f'<img src="{S.esc(src)}" alt="" width="58" height="58" loading="lazy" decoding="async">' if src
                else f'<span class="avatar-initial" aria-hidden="true">{S.esc(c["name"][:1])}</span>')
@@ -82,7 +83,7 @@ def story_strip(data) -> str:
         items_by_city.setdefault(c.get("city"), []).append(
             f'<a class="story-item" href="/?candidate={S.esc(c["id"])}" data-candidate="{S.esc(c["id"])}" '
             f'data-party="{S.party_slug(c.get("party"))}" aria-label="{S.esc(label)}" title="{S.esc(label)}">'
-            f'<span class="story-ring">{img}{badge}</span><span class="story-name">{S.esc(c["name"])}</span></a>'
+            f'<span class="story-ring">{img}</span><span class="story-name">{S.esc(c["name"])}</span>{fresh}</a>'
         )
     # Grouped by city (fixed geographic order); inside a city, newest poster first.
     groups = "".join(
@@ -90,8 +91,7 @@ def story_strip(data) -> str:
         f'<a class="story-city chip-city" data-city="{city}" href="/?city={city}">{S.esc(S.city_label(city))}</a>'
         f'<div class="story-items">{"".join(items)}</div></div>'
         for city, items in items_by_city.items() if items)
-    legend = ('<p class="story-legend"><span class="story-legend-badge" aria-hidden="true">3</span>'
-              '頭像右下的數字＝近 48 小時發文數</p>')
+    legend = '<p class="story-legend">「則新」＝近 48 小時發文數</p>'
     return (f'<nav class="story-strip" aria-label="候選人（依城市分組，數字為近 48 小時貼文數）">{groups}{legend}</nav>')
 
 
@@ -127,11 +127,13 @@ def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
     for city in S.SIX_CITIES:  # default deck; other counties are added with 加欄
         posts = by_city.get(city, [])
         body = "".join(S.render_post(p, ctx) for p in posts[:SSR_PER_COL]) or S.render_empty(
-            "這個城市尚無貼文", "候選人發文後會出現在這裡。")
+            "這個城市尚無貼文", "本站目前沒有收錄；不代表候選人沒有發文。")
         cols.append(column(f"city:{city}", S.city_label(city, False), body, city, total=len(posts)))
     # Phone default (全部): hidden ≥700px until the deck script decides otherwise.
     all_posts = data.all_posts()
-    all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL])
+    all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL]) or S.render_empty(
+        "目前尚無收錄貼文", "資料可能正在重建，不代表候選人沒有發文。",
+        '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     cols.insert(0, column("all", "全部城市", all_body, extra_cls="is-active is-phone-only", total=len(all_posts)))
     add = (
         '<div class="deck-add" hidden>'
@@ -149,10 +151,18 @@ def active_cities(data) -> List[str]:
 
 
 def city_seg(data) -> str:
+    """Phone city switcher: 全部 + six municipalities as tabs, the other counties in one select."""
+    others = [c for c in active_cities(data) if c not in S.SIX_CITIES]
     btns = ['<button type="button" data-mcol="all" aria-pressed="true">全部</button>']
     btns += [f'<button type="button" data-mcol="city:{c}" aria-pressed="false">{S.city_label(c)}</button>'
-             for c in active_cities(data)]
-    return f'<div class="seg deck-seg" role="group" aria-label="切換城市" hidden>{"".join(btns)}</div>'
+             for c in S.SIX_CITIES]
+    select = ""
+    if others:
+        options = "".join(f'<option value="city:{c}">{S.city_label(c, False)}</option>' for c in others)
+        select = ('<select class="deck-county" aria-label="其他縣市"><option value="">其他縣市</option>'
+                  f'{options}</select>')
+    return ('<div class="deck-switch" hidden>'
+            f'<div class="seg deck-seg" role="group" aria-label="切換城市">{"".join(btns)}</div>{select}</div>')
 
 
 def boot_json(data) -> str:
@@ -174,22 +184,30 @@ def render(data) -> None:
     write_bundles(data, by_city)
 
     snap = S.fmt_time_tpe(data.generated_at.isoformat(), True)
-    meta = (
-        '<div class="deck-meta">'
-        # Phones get one line: 快照 11/11 06:02・非官方・AI 分類 關於 (year, time zone and long text hidden).
+    head = (
+        '<header class="home-head"><div class="home-title"><h1>縣市長候選人官方發文</h1>'
+        # Below 1700px one short line: 快照 11/11 06:02・非官方・AI 分類 關於.
         f'<p class="snapshot"><span class="snap-label">資料</span>快照 <time datetime="{S.esc(data.generated_at.isoformat())}">'
         f'<span class="snap-year">{S.esc(snap.split("/", 1)[0])}/</span>{S.esc(snap.split("/", 1)[-1])}'
-        '<span class="snap-tz">（GMT+8）</span></time>'
+        '<span class="snap-tz">（GMT+8）</span><span class="snap-tz-short"> GMT+8</span></time>'
         '<span class="snap-long">・非官方觀測站，貼文皆連回原文；議題與動機為 AI 分類，僅供參考。</span>'
-        '<span class="snap-short">・非官方・AI 分類</span>'
-        '<a href="/about/"><span class="snap-label">關於</span>本站</a></p>'
-        f'<a class="chip chip-soft deck-elections" href="/elections/">{S.icon("ballot")}<span>2026 全部候選人與號次</span></a>'
-        f'{city_seg(data)}</div>'
-        '<div class="notice deck-banner" data-tone="info" hidden></div>'
+        '<span class="snap-short"><span class="snap-dot">・</span>非官方・AI 分類僅供參考</span>'
+        '<a href="/about/">關於本站</a></p>'
+        '</div><nav class="home-tasks" aria-label="常用入口">'
+        f'<a class="btn btn-sm" href="/elections/">{S.icon("ballot")}<span>查候選人號次</span></a>'
+        f'<a class="btn btn-sm" href="/compare/">{S.icon("match")}<span>比較政見</span></a></nav></header>'
     )
+    controls = city_seg(data) + '<div class="notice deck-banner" data-tone="info" hidden></div>'
     body = (
-        '<h1 class="sr-only">2026 地方選舉官方來源觀測站：直轄市長與縣市長候選人官方帳號最新貼文</h1>'
-        + story_strip(data) + meta + deck(data, by_city) + boot_json(data)
+        head + story_strip(data)
+        # Nothing collected at all is a site problem: say so once instead of blaming every city.
+        + ("" if data.all_posts() else S.render_empty(
+            "目前沒有可以顯示的貼文", "資料可能正在重建，不代表候選人沒有發文。仍可查詢候選人名單與號次，或比較政見。",
+            '<a class="btn btn-sm" href="/status/">查看資料狀態</a><a class="btn btn-sm" href="/elections/">查候選人號次</a>')
+           + '<div hidden>')
+        + controls + deck(data, by_city)
+        + '<section class="empty deck-none" role="status" hidden></section>'
+        + ("" if data.all_posts() else "</div>") + boot_json(data)
         + '<noscript><p class="snapshot">啟用 JavaScript 後可篩選、增減欄位與載入更多貼文；'
           '也可以到<a href="/source/">候選人目錄</a>瀏覽每位候選人的完整貼文。</p></noscript>'
     )

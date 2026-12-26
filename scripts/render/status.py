@@ -173,6 +173,40 @@ def _section(sid: str, title: str, inner: str, note: str = "") -> str:
 # headline + overview
 # ---------------------------------------------------------------------------
 
+PLATFORM_COMPONENTS = {"instagram": "instagram-threads", "threads": "instagram-threads",
+                       "x": "instagram-threads", "youtube": "youtube", "website": "official-site"}
+
+
+def _issue_summary(status: Dict[str, Any]) -> str:
+    """One plain sentence naming everything that is not healthy, worst first. status.json keeps the
+    engineering summary. "Updating normally" is only claimed while the main schedule is healthy."""
+    bad = {str(c.get("id")): str(c.get("name") or "") for c in status.get("components") or []
+           if c.get("status") in ("down", "degraded", "blocked")}
+    platforms = []
+    explained = {"pipeline"}
+    for row in (status.get("watchSources") or {}).get("platformRows") or []:
+        label = S.PLATFORM_LABELS.get(str(row.get("platform")), str(row.get("platform")))
+        errors = int(row.get("currentErrors") or 0)
+        if errors:
+            platforms.append(f"{label} {errors} 個帳號抓取失敗")
+        elif row.get("status") in ("down", "degraded", "blocked"):
+            platforms.append(f"{label} 有帳號逾期或暫停")
+        else:
+            continue
+        explained.add("source-health")
+        explained.add(PLATFORM_COMPONENTS.get(row.get("platform"), "source-health"))
+    # Apify configuration and budget failures are independent of individual account errors.
+    facebook = next((c for c in status.get("components") or [] if c.get("id") == "facebook-apify" and c.get("status") == "blocked"), None)
+    if facebook:
+        bad["facebook-apify"] = "Facebook 抓取額度已用完"
+    services = [name for cid, name in bad.items() if cid not in explained]
+    if not bad and not platforms:
+        return ""
+    lead = "主排程或資料輸出異常，內容可能不是最新" if "pipeline" in bad else "資料有正常更新"
+    issues = services + platforms
+    return lead + ("；需要留意：" + "、".join(issues) if issues else "") + "。"
+
+
 def _headline(status: Dict[str, Any]) -> str:
     """One hero card: verdict, snapshot time, the empty-data conclusion when it applies,
     and the static-snapshot caveat folded into the same card."""
@@ -182,6 +216,9 @@ def _headline(status: Dict[str, Any]) -> str:
     total = (status.get("metrics") or {}).get("totalPosts")
     empty = total in (0, "0")
     summary = ("目前沒有收錄任何貼文，公開頁面會是空的。" if empty else (overall.get("summary") or "尚無資料"))
+    # Reader wording only; status.json keeps the engineering summary.
+    if state != "ok" and not empty:
+        summary = _issue_summary(status) or summary
     empty_html = ("<p class=\"status-hero-empty\">下方元件燈號只代表各服務本身有回應，不代表已經有資料；"
                   "通常是資料正在重建，或排程尚未完成第一次收錄。下一次主排程後再回來看看。</p>" if empty else "")
     return (
@@ -423,7 +460,8 @@ def _platform_table(status: Dict[str, Any]) -> str:
         rows.append(
             f'<tr><th scope="row"><span class="plat-cell">{S.icon(p)}{S.esc(S.PLATFORM_LABELS.get(p, p))}</span></th>'
             f'<td class="num">{_num(row.get("sources"))}</td><td class="num">{_num(posts.get(p, 0))}</td>'
-            f'<td class="num">{_num(row.get("currentErrors"))}</td><td>{_badge(row.get("status"))}</td></tr>'
+            f'<td class="num">{_num(row.get("currentErrors"))}</td><td>'
+            f'{_badge(row.get("status")) if row.get("sources") else S.render_badge("paused", "僅提供連結")}</td></tr>'
         )
     if not rows:
         return S.render_empty("尚無平台資料")
@@ -464,7 +502,7 @@ def _plain_error(msg: str) -> str:
 def error_list(recent_errors: List[Dict[str, Any]]) -> str:
     """recentErrors (oldest first, as in status.json) → newest-first list with
     recovery markers. Also used by build_status_page.render_error_list (tests)."""
-    errors = list(reversed(recent_errors or []))
+    errors = sorted(recent_errors or [], key=lambda row: S.epoch(row.get("recordedAt")), reverse=True)
     if not errors:
         return S.render_empty(f"近 {RECENT_ERROR_DAYS} 天沒有抓取錯誤", "錯誤發生時會列在這裡，並標示是否已恢復。")
     items = []
@@ -494,7 +532,7 @@ def _platform_and_errors(status: Dict[str, Any]) -> str:
 # 來源表
 # ---------------------------------------------------------------------------
 
-def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], order: int) -> str:
+def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], order: int, collected: int = 0) -> str:
     sid = str(row.get("id") or "")
     status = str(row.get("status") or "unknown")
     platform = str(row.get("platform") or "")
@@ -511,7 +549,7 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
     ident = (f'<div class="src-ident">{avatar}<div class="src-text"><div class="src-name">{name_html}</div>'
              f'<div class="src-sub">{handle_html}<span class="src-id mono">{S.esc(sid)}</span></div></div></div>')
 
-    reason = str(row.get("reason") or "")
+    reason = S.plain_reason(row.get("reason"), collected)
     fails = int(row.get("consecutiveFailures") or 0)
     status_html = _badge(status)
     if reason:
@@ -548,8 +586,8 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
 
     err = str(row.get("lastError") or "")
     if err:
-        short = err if len(err) <= 70 else err[:68] + "…"
-        err_html = f'<p class="src-err mono" title="{S.esc(err)}">{S.esc(short)}</p>'
+        err_html = (f'<p class="src-err">{S.esc(_plain_error(err))}</p>'
+                    f'<details class="tech-details"><summary>原始訊息</summary><p class="err-msg mono">{S.esc(err)}</p></details>')
         if S.parse_ts(row.get("lastErrorAt")):
             err_html += f'<div class="muted xs">{_time(row.get("lastErrorAt"))}</div>'
     else:
@@ -586,6 +624,9 @@ def _sources(status: Dict[str, Any], data) -> str:
     rows.sort(key=lambda r: (STATUS_RANK.get(str(r.get("status")), 9), cand_order.get(r.get("candidateId"), 99),
                              plat_rank.get(r.get("platform"), 99), str(r.get("id"))))
     total = len(rows)
+    collected: Dict[str, int] = {}
+    for post in data.all_posts():
+        collected[post.get("sourceId")] = collected.get(post.get("sourceId"), 0) + 1
 
     group_counts: Dict[str, int] = {}
     plat_counts: Dict[str, int] = {}
@@ -616,7 +657,7 @@ def _sources(status: Dict[str, Any], data) -> str:
         "</div>"
     )
     count = f'<p class="src-count" aria-live="polite">顯示 <b data-shown>{total}</b> / {total} 筆</p>'
-    body = "".join(_source_row(r, data, accounts, i) for i, r in enumerate(rows))
+    body = "".join(_source_row(r, data, accounts, i, collected.get(r.get("id"), 0)) for i, r in enumerate(rows))
     table = (
         '<div class="table-wrap src-wrap"><table class="table src-table" id="src-table"><thead><tr>'
         '<th scope="col">來源／帳號</th><th scope="col">抓取方式</th>'
