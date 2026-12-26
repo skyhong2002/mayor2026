@@ -523,7 +523,7 @@ def render_post(post: Mapping[str, Any], ctx: Any = None) -> str:
     """Canonical `.feed-post` card (DESIGN.md §5.1).
 
     ctx: a Data object or a dict with ``by_id`` (candidate map). Optional keys:
-    ``show_city`` (default True), ``show_json`` (default True).
+    ``show_city`` (default True), ``show_json`` (default True), ``defer_media`` (homepage only).
     """
     by_id = _ctx_get(ctx, "by_id", {}) or {}
     show_city = _ctx_get(ctx, "show_city", True)
@@ -561,11 +561,18 @@ def render_post(post: Mapping[str, Any], ctx: Any = None) -> str:
     if image and url:
         aspect = post.get("imageAspect")
         aspect = float(aspect) if isinstance(aspect, (int, float)) and aspect > 0 else 4 / 3
+        # Native lazy loading can fetch all the images in separately scrolling columns.
+        # The homepage removes the placeholder as each image comes into view.
+        deferred = _ctx_get(ctx, "defer_media", False)
+        placeholder = ' hidden srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="' if deferred else ""
         # Intrinsic size (cached images are ≤1200px wide) reserves layout space before load.
         width, height = 1200, max(1, round(1200 / aspect))
         body.append(f'<a class="feed-media" href="{esc(url)}" target="_blank" rel="noopener" tabindex="-1">'
                     f'<img loading="lazy" decoding="async" src="{esc(image)}" alt="" width="{width}" height="{height}" '
-                    f'style="aspect-ratio: {round(aspect, 4)}"></a>')
+                    f'style="aspect-ratio: {round(aspect, 4)}"{placeholder}>')
+        if deferred:
+            body.append(f'<noscript><img src="{esc(image)}" alt="" width="{width}" height="{height}"></noscript>')
+        body.append("</a>")
     tags = [f'<a class="chip-soft chip-topic" href="/spectrum/{topic_slug(t)}/">{esc(t)}</a>' for t in topics]
     # Posting-intent chips are intentionally not shown on cards (kept in data-intent for filters).
     if tags:

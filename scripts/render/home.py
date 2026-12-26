@@ -121,8 +121,29 @@ def column(key: str, title: str, posts_html: str, city: str = "", extra_cls: str
     )
 
 
+# Keep initial images independent of the external deck and shell scripts.
+MEDIA_LOADER = """<script>
+(function () {
+  // Observe only server-rendered deck images. No script leaves the noscript originals.
+  var deferred = document.querySelectorAll("#deck .feed-media img[hidden][srcset]");
+  var mediaObserver = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      mediaObserver.unobserve(entry.target);
+      entry.target.removeAttribute("srcset");
+    });
+  }, { rootMargin: "150px", scrollMargin: "100px" }) : null;
+  deferred.forEach(function (img) {
+    img.hidden = false;
+    if (mediaObserver) mediaObserver.observe(img);
+    else img.removeAttribute("srcset");
+  });
+})();
+</script>"""
+
+
 def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
-    ctx = data.post_ctx(show_city=False)
+    ctx = data.post_ctx(show_city=False, defer_media=True)
     cols = []
     for city in S.SIX_CITIES:  # default deck; other counties are added with 加欄
         posts = by_city.get(city, [])
@@ -131,7 +152,8 @@ def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
         cols.append(column(f"city:{city}", S.city_label(city, False), body, city, total=len(posts)))
     # Phone default (全部): hidden ≥700px until the deck script decides otherwise.
     all_posts = data.all_posts()
-    all_body = "".join(S.render_post(p, data) for p in all_posts[:SSR_PER_COL]) or S.render_empty(
+    all_ctx = data.post_ctx(defer_media=True)
+    all_body = "".join(S.render_post(p, all_ctx) for p in all_posts[:SSR_PER_COL]) or S.render_empty(
         "目前尚無收錄貼文", "資料可能正在重建，不代表候選人沒有發文。",
         '<a class="btn btn-sm" href="/status/">查看資料狀態</a>')
     cols.insert(0, column("all", "全部城市", all_body, extra_cls="is-active is-phone-only", total=len(all_posts)))
@@ -141,7 +163,7 @@ def deck(data, by_city: Dict[str, List[Dict[str, Any]]]) -> str:
         f'{S.icon("plus")}<span>加欄</span></button>'
         '<div class="addcol-menu" id="addcol-menu" role="group" aria-label="加入欄位" hidden></div></div>'
     )
-    return f'<div class="feed-cols" id="deck" aria-label="貼文河道">{"".join(cols)}{add}</div>'
+    return f'<div class="feed-cols" id="deck" aria-label="貼文河道">{"".join(cols)}{add}</div>' + MEDIA_LOADER
 
 
 def active_cities(data) -> List[str]:
