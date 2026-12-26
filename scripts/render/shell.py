@@ -471,6 +471,19 @@ def render_badge(state: str, label: str) -> str:
     return f'<span class="badge-status" data-state="{esc(state)}">{esc(label)}</span>'
 
 
+def snapshot_notice(generated: Any, runtime: Mapping[str, Any]) -> str:
+    """Archived releases have stopped updating intentionally. Only live snapshots can age out."""
+    if runtime.get("status") == "archived":
+        when = fmt_time_tpe(runtime.get("archivedAt"), True)
+        suffix = f"（{when} GMT+8）" if when else ""
+        return f'<p class="snapshot-notice notice">本站已封存{suffix}，資料停止更新。</p>'
+    stamp = parse_ts(generated)
+    if not stamp:
+        return '<p class="snapshot-notice notice" data-tone="warn">缺少快照時間，無法確認資料時效。</p>'
+    return (f'<p class="snapshot-notice notice" data-tone="warn" data-snapshot-at="{stamp.isoformat()}" '
+            'role="status" hidden></p>')
+
+
 def render_empty(title: str, body: str = "", action_html: str = "") -> str:
     parts = [f'<p class="empty-title">{esc(title)}</p>']
     if body:

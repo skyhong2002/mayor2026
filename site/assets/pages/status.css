@@ -7,6 +7,9 @@
 .page-status code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* ---- headline ---- */
+.page-status .snapshot-notice { margin-bottom: var(--space-3); font-weight: 700; }
+.snapshot-notice:not([hidden]) + .status-hero[data-state="ok"] { --hero-accent: var(--color-border-strong); }
+.snapshot-notice:not([hidden]) + .status-hero .status-hero-main .badge-status[data-state="ok"] { display: none; }
 .status-hero {
   display: flex; flex-direction: column; gap: var(--space-2);
   padding: var(--space-5) var(--space-6); margin-bottom: var(--space-3);
