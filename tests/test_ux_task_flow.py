@@ -38,6 +38,37 @@ class NavigationTests(unittest.TestCase):
             self.assertEqual(S.mayor_roster_path("../etc"), "")
 
 
+class DownloadHelpTests(unittest.TestCase):
+    def test_archived_downloads_only_advertise_static_files(self):
+        from render import apidocs, directory
+        data = HomeData(per_city=1)
+        data.sources = data.cities = []
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(S, "SITE_ROOT", Path(tmp)):
+            for archived in (False, True):
+                if archived:
+                    S.write_text("api/pipeline-runtime.json", '{"status":"archived"}')
+                for path, render in (("feeds", directory.render_feeds), ("about", directory.render_about),
+                                     ("api", apidocs.render)):
+                    with self.subTest(path=path, archived=archived):
+                        render(data)
+                        html = (Path(tmp) / path / "index.html").read_text()
+                        dynamic_help = {"feeds": ("匯入或更新時發布", "每次資料更新時重新產生", "?limit=100"),
+                                        "about": ("定期清除", "可用 <code>limit</code>"),
+                                        "api": ("60 天後移除", "每 6 小時", "?limit=5")}
+                        for phrase in dynamic_help[path]:
+                            self.assertEqual(phrase in html, not archived, phrase)
+                        if archived:
+                            self.assertIn("封存", html)
+                            self.assertIn("自行篩選", html)
+                            if path == "feeds":
+                                self.assertIn("封存前各縣市", html)
+                                self.assertIn('href="/feeds/elections-2026.xml"', html)
+                            if path == "api":
+                                self.assertIn('href="/api/latest.json"', html)
+                                self.assertIn("posts.slice", html)
+                                self.assertIn('id="license"', html)
+
+
 class HomeOrientationTests(unittest.TestCase):
     def test_home_states_its_purpose_and_links_both_main_tasks(self):
         with tempfile.TemporaryDirectory() as tmp:
