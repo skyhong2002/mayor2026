@@ -50,12 +50,6 @@ class HomepageTests(unittest.TestCase):
     def render(self):
         return build_fixture(self.root, self.data).read_text()
 
-    def test_media_link_names_the_original_platform(self):
-        post = dict(self.data.all_posts()[0], platform="youtube")
-        html = home.S.render_post(post, self.data.post_ctx())
-        self.assertRegex(html, r'<a class="feed-media"[^>]+aria-label="在 YouTube 開啟原文"')
-        self.assertNotIn('class="feed-media"', home.S.render_post(dict(post, url="")))
-
     def test_county_mayor_candidates_are_addable_but_not_default_columns(self):
         county = {"id": "yilan-fixture", "city": "yilan", "name": "宜蘭測試候選人", "party": "", "avatarUrl": "/assets/logo.svg"}
         self.data.candidates.append(county)
@@ -110,6 +104,12 @@ class HomepageTests(unittest.TestCase):
         self.assertIn("這個城市尚無貼文", html)
         self.assertNotIn('data-act="more"', html)
         self.assertIn('href="/source/"', html)
+
+    def test_media_link_names_the_original_platform(self):
+        post = dict(self.data.all_posts()[0], platform="youtube")
+        html = home.S.render_post(post, self.data.post_ctx())
+        self.assertRegex(html, r'<a class="feed-media"[^>]+aria-label="在 YouTube 開啟原文"')
+        self.assertNotIn('class="feed-media"', home.S.render_post(dict(post, url="")))
 
 
 if __name__ == "__main__":
