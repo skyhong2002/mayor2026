@@ -111,6 +111,10 @@
     if (detail?.dataset.searchOpened) { detail.open = false; delete detail.dataset.searchOpened; }
   }
 
+  // The address of the page itself, without counting the evidence reader's own history entry.
+  let pageURL = location.href;
+  const setPageURL = url => { history.replaceState(null, '', url); pageURL = location.href; };
+
   function update(writeURL = true) {
     const query = input.value.trim().toLocaleLowerCase();
     const chosenTopics = topicFilters.filter(f => f.checked).map(f => f.dataset.topicFilter);
@@ -133,7 +137,9 @@
       let matches = 0;
       questions.forEach(q => {
         const candidateCount = q.dataset.claimCandidates ? q.dataset.claimCandidates.split(',').filter(id => shownCandidates.has(id)).length : 0;
-        q.hidden = (!!query && !q.dataset.search.includes(query)) || (comparable.checked && candidateCount < 2);
+        // Only the people on screen can match; a row must not stay for words of somebody who was deselected.
+        const matchesQuery = !query || q.dataset.search.includes(query) || Array.from(q.querySelectorAll('td[data-search]')).some(cell => !cell.hidden && cell.dataset.search.includes(query));
+        q.hidden = !matchesQuery || (comparable.checked && candidateCount < 2);
         const titleMatches = !query || q.querySelector('.question-label a').textContent.toLocaleLowerCase().includes(query);
         q.querySelectorAll('.facet-detail').forEach(detail => {
           detail.hidden = !!query && !titleMatches && !detail.dataset.detailSearch.includes(query);
@@ -161,7 +167,7 @@
     // While searching, topics whose title or key points match come before ones matched only in quotations.
     const table = scroller.querySelector('table');
     const direct = section => Array.from(section.querySelectorAll('.comparison-question:not([hidden])')).some(q =>
-      Array.from(q.querySelectorAll('.question-label, .facet-highlights')).some(n => n.textContent.toLocaleLowerCase().includes(query)));
+      Array.from(q.querySelectorAll('.question-label, td:not([hidden]) .facet-highlights')).some(n => n.textContent.toLocaleLowerCase().includes(query)));
     const wanted = query ? [...sections.filter(s => !s.hidden && direct(s)), ...sections.filter(s => s.hidden || !direct(s))] : sections;
     if (wanted.some((s, i) => s !== table.tBodies[i])) wanted.forEach(s => table.append(s));
     window.MO?.highlight(scroller, query ? [query] : []);
@@ -177,7 +183,7 @@
       comparable.checked ? url.searchParams.set('compare', '1') : url.searchParams.delete('compare');
       const selected = filters.filter(f => f.checked).map(f => f.dataset.candidateFilter);
       selected.join() === defaultShown.join() ? url.searchParams.delete('candidates') : url.searchParams.set('candidates', selected.join(','));
-      history.replaceState(null, '', url);
+      setPageURL(url);
     }
   }
   toggleUnsourced?.addEventListener('click', () => {
@@ -275,7 +281,7 @@
     const inComparisonRow = a.closest('.comparison-question,.mobile-question-heading');
     if (inComparisonRow) {
       event.preventDefault();
-      history.replaceState(null, '', a.getAttribute('href'));
+      setPageURL(a.getAttribute('href'));
       requestAnimationFrame(() => revealHash(true));
     } else requestAnimationFrame(() => revealHash());
   }));
@@ -314,7 +320,8 @@
     // The reader added one history entry so the phone's back gesture closes it.
     if (!fromHistory && history.state?.evidence) history.back();
   };
-  const openEvidence = detail => {
+  const evidenceKey = detail => [detail.closest('.comparison-question')?.id, detail.closest('td')?.dataset.candidate].join('|');
+  const openEvidence = (detail, addEntry = true) => {
     if (!mobile.matches || !detail || activeEvidence === detail) return;
     closeEvidence(true);
     readingLayer ||= (() => {
@@ -329,6 +336,7 @@
       document.body.append(layer);
       return layer;
     })();
+    const key = evidenceKey(detail);
     const cell = detail.closest('td');
     const topic = cell?.parentElement.querySelector('.question-label')?.textContent.trim();
     readingLayer.querySelector('#mobile-reading-title').textContent = [cell?.dataset.name, topic].filter(Boolean).join('：') || '細項與原文';
@@ -345,12 +353,22 @@
     document.body.classList.add('mobile-evidence-open');
     pageParts().forEach(node => { node.inert = true; });
     readingLayer.querySelector('.mobile-reading-close').focus({ preventScroll: true });
-    history.pushState({ evidence: true }, '');
+    // The entry says whose evidence it is, so Forward (or a reload) can show it again.
+    if (addEntry) history.pushState({ evidence: key }, '');
+    else history.replaceState({ evidence: key }, '', pageURL);
   };
-  window.addEventListener('popstate', () => closeEvidence(true));
+  const restoreEvidence = () => {
+    const key = history.state?.evidence;
+    if (!key) { closeEvidence(true); pageURL = location.href; return; }
+    const detail = Array.from(document.querySelectorAll('td .facet-evidence')).find(d => evidenceKey(d) === key);
+    if (detail && activeEvidence === detail) return;
+    // Nothing to show on a wide screen, or for a person or topic filtered out since: skip the entry.
+    if (!mobile.matches || !detail || detail.closest('[hidden]')) history.back();
+    else openEvidence(detail, false);
+  };
+  window.addEventListener('popstate', restoreEvidence);
   mobile.addEventListener('change', () => { if (!mobile.matches) closeEvidence(false, true); });
-  // Reloading with the reader open leaves its history entry behind; drop it so Back works the first time.
-  if (history.state?.evidence) history.back();
+  if (history.state?.evidence) restoreEvidence();
   document.querySelectorAll('.facet-evidence').forEach(detail => {
     detail.addEventListener('click', event => {
       const summary = event.target.closest('summary');
@@ -366,7 +384,7 @@
   });
   window.addEventListener('keydown', event => { if (event.key === 'Escape') closeEvidence(); });
 
-  // On the comparison page, hide the global bottom navigation while reading
+  // On a phone's comparison page, hide the global bottom navigation while reading
   // downward so the policy table is the only persistent focus. It returns as
   // soon as the reader scrolls up or reaches the top.
   if (document.body.classList.contains('comparison-detail')) {
@@ -374,6 +392,12 @@
     let direction = 0;
     let distance = 0;
     let scrollTick = false;
+    const setReading = on => {
+      document.body.classList.toggle('comparison-reading', on);
+      if (siteNav) siteNav.inert = on;
+    };
+    // On wide screens the navigation is a sidebar that stays in view, so it must stay usable.
+    mobile.addEventListener('change', () => { if (!mobile.matches) setReading(false); });
     const syncReadingChrome = () => {
       const current = window.scrollY;
       const delta = current - lastScrollY;
@@ -382,11 +406,9 @@
       direction = nextDirection;
       distance += Math.abs(delta);
       if (current <= 12 || (direction < 0 && distance >= 32)) {
-        document.body.classList.remove('comparison-reading');
-        if (siteNav) siteNav.inert = false;
-      } else if (direction > 0 && distance >= 24) {
-        document.body.classList.add('comparison-reading');
-        if (siteNav) siteNav.inert = true;
+        setReading(false);
+      } else if (mobile.matches && direction > 0 && distance >= 24) {
+        setReading(true);
       }
       lastScrollY = current;
       scrollTick = false;

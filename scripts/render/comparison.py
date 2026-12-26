@@ -120,19 +120,24 @@ def ballot_meta(candidate: dict) -> str:
     return f'{number}・{"無黨籍" if candidate.get("party") in (None, "", "無") else candidate["party"]}'
 
 
+def search_attr(parts: list[str]) -> str:
+    """Search text of a row title or of one person's cell; the page skips cells of people not shown."""
+    return f' data-search="{S.esc(" ".join(parts).lower())}"'
+
+
 def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter) -> str:
     listed = listed_ids(candidates, source_counts)
     by_candidate = {r["candidateId"]: r for r in q["rows"]}
     cards = []
-    search = [q["title"]]
     for candidate in candidates:
         cid = candidate["id"]
         row = by_candidate.get(cid)
+        search = ""
         if row:
             rows = [claims[i] for i in row["claimIds"]]
             kinds = "、".join(dict.fromkeys(c["assertionType"] for c in rows))
             summary = position_copy(row["summary"]) if row["verified"] else ""
-            search.extend([candidate["name"], summary] + [c["quote"] + c["subtopic"] + c["sourceHeading"] for c in rows])
+            search = search_attr([candidate["name"], summary] + [c["quote"] + c["subtopic"] + c["sourceHeading"] for c in rows])
             body = (f'<p class="position-kind">{S.esc(kinds)}</p>'
                     + (f'<p class="position-summary">{S.esc(summary)}</p>' if summary else '')
                     + f'<details class="row-evidence"><summary>原文（{len(rows)} 則）</summary>'
@@ -145,11 +150,11 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
             body = '<span class="empty-position">未收錄到主張</span>'
             cls = "no-position"
         hidden = '' if cid in listed else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {q["id"]}-title"{hidden}>{body}</td>')
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {q["id"]}-title"{search}{hidden}>{body}</td>')
     comparable = "true" if len(by_candidate) > 1 else "false"
     claim_candidates = ','.join(by_candidate)
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{q["id"]}">{S.esc(q["title"])}</a></th></tr>'
-            f'<tr class="comparison-question" id="{q["id"]}" data-claim-candidates="{S.esc(claim_candidates)}" data-comparable="{comparable}" data-search="{S.esc(" ".join(search).lower())}">'
+            f'<tr class="comparison-question" id="{q["id"]}" data-claim-candidates="{S.esc(claim_candidates)}" data-comparable="{comparable}"{search_attr([q["title"]])}>'
             f'<th scope="row" class="question-label" id="{q["id"]}-title"><a href="#{q["id"]}">{S.esc(q["title"])}</a></th>'
             + "".join(cards) + '</tr>')
 
@@ -157,21 +162,21 @@ def render_question(q: dict, candidates: list[dict], claims: dict, sources: dict
 def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: dict, sources: dict, source_counts: Counter, topic_name: str = "") -> str:
     highlights = {r['candidateId']: r for r in facet['rows']}
     listed = listed_ids(candidates, source_counts)
-    cards, search, anchored = [], [topic_name, facet['title']], set()
+    cards, anchored = [], set()
     for candidate in candidates:
         cid = candidate['id']
         matching = [(questions[qid], row) for qid in facet['questionIds']
                     for row in questions[qid]['rows'] if row['candidateId'] == cid]
+        search = ''
         if matching:
             row = highlights[cid]
             points = [position_copy(p['text']) for p in row['highlights']]
-            search.extend([candidate['name']] + points)
-            details = []
+            own, details = [candidate['name']] + points, []
             for q, original in matching:
                 refs = [claims[ref] for ref in original['claimIds']]
                 summary = position_copy(original['summary']) if original['verified'] else ''
                 searchable = ' '.join([q['title'], summary] + [c['quote'] + c['subtopic'] + c['sourceHeading'] for c in refs])
-                search.append(searchable)
+                own.append(searchable)
                 qid = q['id'] if q['id'] not in anchored else q['id'] + '--' + cid
                 anchored.add(q['id'])
                 details.append(f'<section class="facet-detail" id="{S.esc(qid)}" data-detail-search="{S.esc(searchable.lower())}">'
@@ -181,17 +186,17 @@ def render_facet(facet: dict, questions: dict, candidates: list[dict], claims: d
                                + ''.join(evidence(c, sources[c['sourceId']]) for c in refs) + '</details></section>')
             body = '<ul class="facet-highlights">' + ''.join(f'<li>{S.esc(point)}</li>' for point in points if point) + '</ul>'
             body += f'<details class="row-evidence facet-evidence"><summary>細項與原文（{len(matching)} 項）</summary>' + ''.join(details) + '</details>'
-            cls = 'has-claims'
+            cls, search = 'has-claims', search_attr(own)
         elif not source_counts[cid]:
             body, cls = '<span class="empty-position">來源尚未取得</span>', 'no-source'
         else:
             body, cls = '<span class="empty-position">未收錄到主張</span>', 'no-position'
         hidden = '' if cid in listed else ' hidden'
-        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {facet["id"]}-title"{hidden}>{body}</td>')
+        cards.append(f'<td class="position {cls}" data-candidate="{cid}" data-name="{S.esc(candidate["name"])}" data-meta="{S.esc(ballot_meta(candidate))}" headers="candidate-{cid} {facet["id"]}-title"{search}{hidden}>{body}</td>')
     ids = ','.join(highlights)
     comparable = 'true' if len(highlights) > 1 else 'false'
     return (f'<tr class="mobile-question-heading"><th colspan="7" data-table-span><a href="#{facet["id"]}">{S.esc(facet["title"])}</a></th></tr>'
-            f'<tr class="comparison-question comparison-facet" id="{facet["id"]}" data-claim-candidates="{S.esc(ids)}" data-comparable="{comparable}" data-search="{S.esc(" ".join(search).lower())}">'
+            f'<tr class="comparison-question comparison-facet" id="{facet["id"]}" data-claim-candidates="{S.esc(ids)}" data-comparable="{comparable}"{search_attr([topic_name, facet["title"]])}>'
             f'<th scope="row" class="question-label" id="{facet["id"]}-title"><a href="#{facet["id"]}">{S.esc(facet["title"])}</a></th>'
             + ''.join(cards) + '</tr>')
 

@@ -422,6 +422,7 @@
         updateMore();
       });
     }
+    var syncPick = function () {};   // set below when the picker is long enough to narrow
     function refilter() {
       token += 1;
       var my = token;
@@ -430,6 +431,7 @@
         var cid = c.getAttribute("data-candidate");
         c.setAttribute("aria-pressed", String(cid ? !!selected[cid] : !selectedIds().length));
       });
+      syncPick();
       feed.innerHTML = "";
       shown = 0;
       setStatus("正在篩選貼文…");
@@ -459,8 +461,8 @@
         return '<option value="' + esc(s) + '">' + esc(MO.CITY_LABELS[s] || s) + "</option>";
       }).join("");
       all.type = "button"; all.className = "btn btn-sm btn-ghost";
-      var syncPick = function () {
-        var n = 0, folded = 0;
+      syncPick = function () {
+        var n = 0, folded = 0, focused = doc.activeElement;
         chips.forEach(function (c) {
           var cid = c.getAttribute("data-candidate");
           if (!cid) return;
@@ -473,6 +475,7 @@
         all.hidden = !!sel.value || (!folded && !unfolded);
         all.textContent = unfolded ? "收合" : "再顯示 " + folded + " 位";
         all.setAttribute("aria-expanded", String(unfolded));
+        if (focused && focused.hidden && picker.contains(focused)) sel.focus({ preventScroll: true });
       };
       sel.addEventListener("change", syncPick);
       all.addEventListener("click", function () { unfolded = !unfolded; syncPick(); });
