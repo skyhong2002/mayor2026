@@ -1,7 +1,7 @@
 """`/api/` — public JSON API reference (endpoints, query parameters, examples).
 
-The query parameters are answered by scripts/api_server.py behind Caddy; the
-plain static files work without it. Keep this page in sync with
+Only the dynamic service answers query parameters. Archived releases serve
+static files. Keep this page in sync with
 scripts/api_server.py ENDPOINTS and docs/api.md.
 """
 
@@ -62,6 +62,7 @@ ELECTION_FILTER_ROWS = [
 
 
 def render(data) -> None:
+    archived = (S.read_json("api/pipeline-runtime.json", {}) or {}).get("status") == "archived"
     example_latest = f"{BASE}/api/latest.json?limit=10"
     sections = [
         ("overview", "概要",
@@ -89,22 +90,23 @@ def render(data) -> None:
          "<p>直轄市長與縣市長候選人官方帳號的公開貼文，皆依發文時間由新到舊。</p>"
          + _table(["端點", "內容"], [
              [_link("/api/latest.json"), "全站最新 100 則（完整欄位）"],
-             [_code("/api/posts.json"), "<strong>全部</strong>貼文（完整欄位）；只有加參數時可用，請務必帶 " + _code("limit")],
+             [_code("/api/posts.json"), "全部貼文（完整欄位）" if archived else
+              "<strong>全部</strong>貼文（完整欄位）；只有加參數時可用，請務必帶 " + _code("limit")],
              [_code("/api/posts/<候選人ID>.json"), "單一候選人全部貼文，例如 " + _link("/api/posts/chiang-wanan.json")],
              [_code("/feeds/<候選人ID>.json"), "單一候選人最近 50 則（RSS 的 JSON 版）"],
              [_link("/api/topic-index.json"), "全部貼文的精簡索引（議題分數、動機、時間）"],
          ])
-         + "<p>以上端點都可再加篩選參數：</p>"
-         + _table(["參數", "說明"], POST_FILTER_ROWS)
+         + ("" if archived else "<p>以上端點都可再加篩選參數：</p>" + _table(["參數", "說明"], POST_FILTER_ROWS))
          + "<p>每則貼文的主要欄位：" + "、".join(_code(f) for f in (
              "id", "candidateId", "platform", "postedAt", "text", "url", "imageUrl", "topics", "topicScores",
              "postingIntent", "keywords", "classification")) + "。"
-         + _code("imageUrl") + " 為站內相對路徑，請自行加上 " + _code(BASE + "/") + "；本地圖片副本約 60 天後移除。</p>"),
+         + _code("imageUrl") + " 為站內相對路徑，請自行加上 " + _code(BASE + "/")
+         + ("；部分本地圖片可能已移除。</p>" if archived else "；本地圖片副本約 60 天後移除。</p>")),
         ("elections", "2026 地方選舉候選人",
          "<p>九合一全部九類候選人與號次，只用中選會與各選委會公告。</p>"
          + _table(["端點", "內容"], [
-             [_code("/api/elections/2026/candidates.json"), "全部候選人的<strong>平面列表</strong>（可篩選、分頁）；"
-              "每筆含 " + _code("county") + "、" + _code("countyLabel") + "、" + _code("category") + "、"
+             [_code("/api/elections/2026/candidates.json"), "全部候選人的<strong>平面列表</strong>"
+              + ("；" if archived else "（可篩選、分頁）；") + "每筆含 " + _code("county") + "、" + _code("countyLabel") + "、" + _code("category") + "、"
               + _code("categoryLabel") + "、" + _code("trackedFeed") + "（有追蹤貼文者的頁面）、" + _code("township") + "、" + _code("district") + "、" + _code("village") + "、"
               + _code("number") + "、" + _code("name") + "、" + _code("party") + "、" + _code("incumbent") + " 與官方來源網址"],
              [_link("/api/elections/2026/index.json"), "總數、各縣市與各類別統計、縣市 ID 對照"],
@@ -113,8 +115,8 @@ def render(data) -> None:
              [_link("/api/elections/2026/reconciliation.json"), "與官方總數的對帳報告"],
              [_link("/api/elections/2026/sources.json"), "使用到的官方來源與 sha256"],
          ])
-         + "<p>" + _code("candidates.json") + " 可用的篩選參數：</p>"
-         + _table(["參數", "說明"], ELECTION_FILTER_ROWS)),
+         + ("" if archived else "<p>" + _code("candidates.json") + " 可用的篩選參數：</p>"
+            + _table(["參數", "說明"], ELECTION_FILTER_ROWS))),
         ('comparisons', '縣市長政見比較',
          '<p>比較資料為已檢核的靜態快照，更新時間以各檔案的 analysisAt 為準。</p>'
          + _table(['端點', '內容'], [
@@ -124,15 +126,15 @@ def render(data) -> None:
          ])
          + '<p>精簡摘要每條皆附 claimIds；可循 claims 的 sourceId 核對 sources 原文。號次尚未取得時 number 為 null，不代填流水號。這些端點提供完整檔案。</p>'),
         ("other", "其他列表端點",
-         _table(["端點", "列表欄位", "可用篩選"], [
+         _table(["端點", "列表欄位", "本地篩選欄位" if archived else "可用篩選"], [
              [_link("/api/candidates.json"), _code("candidates"), _code("city")],
-             [_link("/api/sources.json"), _code("sources"), _code("candidate") + "、" + _code("city")],
-             [_link("/api/spectrum.json"), _code("candidates"), _code("candidate") + "、" + _code("city")],
-             [_link("/api/status.json"), _code("sources"), _code("candidate") + "、" + _code("platform")],
+             [_link("/api/sources.json"), _code("sources"), _code("id" if archived else "candidate") + "、" + _code("city")],
+             [_link("/api/spectrum.json"), _code("candidates"), _code("candidateId") if archived else _code("candidate") + "、" + _code("city")],
+             [_link("/api/status.json"), _code("sources"), _code("candidateId" if archived else "candidate") + "、" + _code("platform")],
              [_link("/api/cities.json"), _code("cities"), "—"],
          ])
          + "<p>非列表端點（例如 " + _link("/api/policy-match.json") + "、" + _link("/api/topic-details.json") + "、"
-         + _link("/api/pipeline-runtime.json") + "）只提供完整檔案，帶參數會回 400。</p>"),
+         + _link("/api/pipeline-runtime.json") + ("）提供完整檔案。</p>" if archived else "）只提供完整檔案，帶參數會回 400。</p>")),
         ("examples", "範例",
          "<p>最新 10 則貼文，只取必要欄位：</p>"
          + _pre(f"{BASE}/api/latest.json?limit=10&fields=candidateId,platform,postedAt,text,url")
@@ -164,10 +166,24 @@ def render(data) -> None:
          "議題與發文動機為 AI 分類，可能有誤。引用時請註明「2026 地方選舉官方來源觀測站（mayor2026.observe.tw）」。"
          f'資料問題請到 <a href="{S.REPORT_URL}" target="_blank" rel="noopener">GitHub</a> 回報。</p>'),
     ]
+    if archived:
+        sections = [
+            ("overview", "封存資料",
+             "<p>本站已封存，JSON、RSS 與 CSV 均為靜態檔案。網址中的查詢參數會被忽略，請下載後自行篩選與分頁。</p>"
+             + _pre("const res = await fetch('" + BASE + "/api/latest.json');\n"
+                    "const { posts } = await res.json();\n"
+                    "console.log(posts.slice(0, 5));")),
+            *(section for section in sections if section[0] not in {"overview", "params", "examples", "errors"}),
+        ]
     toc = "".join(f'<a class="about-toc-link" href="#{sid}">{S.esc(title)}</a>' for sid, title, _ in sections)
     prose = "".join(f'<section id="{sid}" class="about-sec"><h2>{S.esc(title)}</h2>{html}</section>'
                     for sid, title, html in sections)
     facts = (
+        '<aside class="about-facts" aria-label="快速開始">'
+        '<section class="card"><h2 class="about-side-title">快速開始</h2>'
+        '<p class="small">封存資料無需金鑰。下載後可依日期、候選人或平台篩選。</p>'
+        '<a class="btn btn-sm" href="/api/latest.json">最新 100 則 JSON</a></section></aside>'
+    ) if archived else (
         '<aside class="about-facts" aria-label="快速開始">'
         '<section class="card"><h2 class="about-side-title">快速開始</h2>'
         f'<p class="small">在任何列表端點加上 {_code("?limit=N")} 就能指定回傳數量，'
@@ -180,8 +196,10 @@ def render(data) -> None:
         "</dl></section>"
         "</aside>"
     )
+    description = ("封存的候選人貼文、候選人名單與號次，提供完整檔案與本地篩選範例。" if archived else
+                   "候選人貼文、2026 地方選舉候選人名單與號次的 JSON 端點、查詢參數與使用範例。")
     body = (
-        S.page_head("開放資料 API", "候選人貼文、2026 地方選舉候選人名單與號次的 JSON 端點、查詢參數與使用範例。",
+        S.page_head("開放資料 API", description,
                     eyebrow="開發者")
         + '<div class="about-layout">'
         + f'<nav class="about-toc" aria-label="本頁目錄"><p class="about-side-title">本頁目錄</p>{toc}</nav>'
@@ -192,6 +210,6 @@ def render(data) -> None:
               "url": S.canonical("/api/"), "inLanguage": "zh-Hant",
               "isPartOf": {"@type": "WebSite", "name": S.SITE_NAME, "url": S.BASE_URL + "/"}}
     html = S.layout("api", "開放資料 API",
-                    "2026 地方選舉官方來源觀測站的 JSON API：端點、limit／offset／fields 等查詢參數、篩選條件與範例。",
+                    description if archived else "2026 地方選舉官方來源觀測站的 JSON API：端點、limit／offset／fields 等查詢參數、篩選條件與範例。",
                     "/api/", body, extra_css=CSS, jsonld=jsonld)
     S.write_page("/api/", html)
