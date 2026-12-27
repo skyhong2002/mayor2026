@@ -563,7 +563,8 @@ def render_post(post: Mapping[str, Any], ctx: Any = None) -> str:
         aspect = float(aspect) if isinstance(aspect, (int, float)) and aspect > 0 else 4 / 3
         # Intrinsic size (cached images are ≤1200px wide) reserves layout space before load.
         width, height = 1200, max(1, round(1200 / aspect))
-        body.append(f'<a class="feed-media" href="{esc(url)}" target="_blank" rel="noopener" tabindex="-1">'
+        body.append(f'<a class="feed-media" href="{esc(url)}" target="_blank" rel="noopener" tabindex="-1" '
+                    f'aria-label="在 {esc(plat_label)} 開啟原文">'
                     f'<img loading="lazy" decoding="async" src="{esc(image)}" alt="" width="{width}" height="{height}" '
                     f'style="aspect-ratio: {round(aspect, 4)}"></a>')
     tags = [f'<a class="chip-soft chip-topic" href="/spectrum/{topic_slug(t)}/">{esc(t)}</a>' for t in topics]
