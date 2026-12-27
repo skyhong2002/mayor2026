@@ -109,7 +109,7 @@ STEP_STATE = {"ok": ("ok", "完成"), "running": ("pending", "執行中"), "pend
               "deferred": ("paused", "延後"), "skipped": ("paused", "略過"),
               "optional_failed": ("warn", "選用步驟失敗"), "failed": ("error", "失敗")}
 RUNTIME_STATE = {"running": ("pending", "擷取時執行中"), "ok": ("ok", "擷取時完成"),
-                 "failed": ("error", "擷取時失敗")}
+                 "failed": ("error", "擷取時失敗"), "archived": ("paused", "已封存")}
 
 
 # ---------------------------------------------------------------------------
@@ -207,32 +207,40 @@ def _issue_summary(status: Dict[str, Any]) -> str:
     return lead + ("；需要留意：" + "、".join(issues) if issues else "") + "。"
 
 
-def _headline(status: Dict[str, Any]) -> str:
+def _headline(status: Dict[str, Any], runtime: Optional[Dict[str, Any]] = None) -> str:
     """One hero card: verdict, snapshot time, the empty-data conclusion when it applies,
     and the static-snapshot caveat folded into the same card."""
     overall = status.get("overall") or {}
     state = str(overall.get("status") or "unknown")
     generated = status.get("generatedAt")
+    runtime = runtime or {}
+    archived = runtime.get("status") == "archived"
     total = (status.get("metrics") or {}).get("totalPosts")
     empty = total in (0, "0")
     summary = ("目前沒有收錄任何貼文，公開頁面會是空的。" if empty else (overall.get("summary") or "尚無資料"))
     # Reader wording only; status.json keeps the engineering summary.
     if state != "ok" and not empty:
         summary = _issue_summary(status) or summary
-    empty_html = ("<p class=\"status-hero-empty\">下方元件燈號只代表各服務本身有回應，不代表已經有資料；"
-                  "通常是資料正在重建，或排程尚未完成第一次收錄。下一次主排程後再回來看看。</p>" if empty else "")
+    empty_html = ('<p class="status-hero-empty">下方元件燈號只代表擷取當時的服務狀態，不能據此判斷是否有貼文。</p>'
+                  if empty else "")
+    schedule = "" if archived else f'・主排程每 {S.esc(status.get("pipelineIntervalHours") or 6)} 小時（臺灣時間 00、06、12、18 時）'
+    guidance = (
+        "<p>本站已停止排程。下方的狀態、預計執行時間與錯誤皆為封存前的紀錄。</p>" if archived else
+        "<p>快照時間超過 8 小時，代表排程可能延誤。</p>"
+        '<p>給工程與外部監控：請讀取 <a href="/api/status.json">/api/status.json</a> 的 <code>generatedAt</code>，'
+        "不能只依快照內的 <code>overall</code> 判斷目前健康。主排程逾期門檻為 8 小時（6 小時週期加 2 小時寬限）。</p>"
+    )
     return (
+        S.snapshot_notice(generated, runtime) +
         f'<div class="status-hero card" data-state="{S.esc("warn" if empty else BADGE_STATE.get(state, "pending"))}">'
-        f'<div class="status-hero-main">{_badge(state, overall.get("label"))}'
+        f'<div class="status-hero-main"><span>快照產生時</span>{_badge(state, overall.get("label"))}'
         f'<p class="status-hero-summary">{S.esc(summary)}</p></div>'
         + empty_html +
         f'<p class="status-hero-time">快照時間 <time datetime="{S.esc(generated)}">'
         f'{S.esc(S.fmt_time_tpe(generated, True) or "未記錄")}</time>（GMT+8）'
-        f'・主排程每 {S.esc(status.get("pipelineIntervalHours") or 6)} 小時（臺灣時間 00、06、12、18 時）</p>'
+        f'{schedule}</p>'
         '<details class="tech-details"><summary>關於這份快照（靜態快照，不是即時監控）</summary>'
-        "<p>本頁是發布當下的靜態快照，不是即時監控：燈號只代表快照時間那一刻；快照時間超過 8 小時，代表排程可能延誤。</p>"
-        "<p>給工程與外部監控：請讀取 <a href=\"/api/status.json\">/api/status.json</a> 的 <code>generatedAt</code>，"
-        "不能只依快照內的 <code>overall</code> 判斷目前健康。主排程逾期門檻為 8 小時（6 小時週期加 2 小時寬限）。</p>"
+        f"<p>本頁只呈現快照產生當時的狀態。</p>{guidance}"
         "</details></div>"
     )
 
@@ -262,7 +270,7 @@ def _plain_summary(status: Dict[str, Any]) -> str:
         '<dl class="status-plain">'
         f'<div class="card"><dt>最新收錄的貼文</dt><dd>{latest_html}</dd></div>'
         f'<div class="card"><dt>這份快照產生於</dt><dd>{_time(status.get("generatedAt"))}'
-        f'<span class="small">{S.esc(S.fmt_time_tpe(status.get("generatedAt"), True) or "未記錄")}（GMT+8）・每 6 小時更新</span></dd></div>'
+        f'<span class="small">{S.esc(S.fmt_time_tpe(status.get("generatedAt"), True) or "未記錄")}（GMT+8）</span></dd></div>'
         f'<div class="card"><dt>需要留意的來源</dt><dd>{lag_html}</dd></div>'
         "</dl>"
     )
@@ -380,7 +388,7 @@ def _methods(status: Dict[str, Any], runtime: Dict[str, Any]) -> str:
                           comps.get(METHOD_COMPONENT.get(str(m.get("backend")))))
              for m in methods]
     cards.append(_classify_card(status, runtime))
-    note = ("主排程每 6 小時啟動；Instagram 依帳號近期發文頻率採 12～168 小時間隔，每輪最多 6 個；"
+    note = ("快照當時主排程每 6 小時啟動；Instagram 依帳號近期發文頻率採 12～168 小時間隔，每輪最多 6 個；"
             "Facebook 依 Apify 月預算配速。時間皆為估計，仍受批次上限與預算調整。")
     return _section("methods", "抓取方式", f'<div class="method-grid">{"".join(cards)}</div>', S.esc(note))
 
@@ -485,7 +493,7 @@ ERROR_HINTS = (
     (("timed out", "timeout"), "連線逾時：來源網站或轉換服務沒有在時限內回應。"),
     (("403", "forbidden", "blocked", "login"), "來源拒絕存取：平台暫時擋下免登入查詢。"),
     (("404", "not found"), "找不到頁面：帳號可能改名、刪除或設為私人。"),
-    (("429", "rate", "too many"), "請求太頻繁：平台暫時限制查詢次數，稍後自動重試。"),
+    (("429", "rate", "too many"), "請求太頻繁：平台暫時限制查詢次數。"),
     (("budget", "quota", "額度"), "超出本月額度：等下個月或預算恢復後再抓取。"),
     (("ssl", "certificate", "connection", "resolve", "dns"), "網路連線失敗：連不上來源網站。"),
 )
@@ -496,7 +504,7 @@ def _plain_error(msg: str) -> str:
     for keys, text in ERROR_HINTS:
         if any(k in low for k in keys):
             return text
-    return "抓取失敗：系統已記錄原因，下一次排程會自動重試。"
+    return "抓取失敗，系統已記錄原因。"
 
 
 def error_list(recent_errors: List[Dict[str, Any]]) -> str:
@@ -570,7 +578,7 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
         nxt = row.get("nextScheduledAt")
         elig = row.get("nextEligibleAt")
         nxt_html = (f'<div><span class="k">排程</span>{_time(nxt, rel=False)}</div>' if S.parse_ts(nxt)
-                    else '<div class="muted">下一輪排程</div>')
+                    else '<div class="muted">未記錄</div>')
         if S.parse_ts(elig):
             nxt_html += f'<div class="muted xs">可執行 {_time(elig, rel=False)}</div>'
         freq = _hours(row.get("targetIntervalHours"))
@@ -607,7 +615,7 @@ def _source_row(row: Dict[str, Any], data, accounts: Dict[str, Dict[str, Any]], 
         f'<td data-label="抓取方式" class="src-backend">{S.esc(row.get("backend") or "")}</td>'
         f'<td data-label="狀態" class="src-status">{status_html}</td>'
         f'<td data-label="最近抓取" class="src-times">{attempt}{success}</td>'
-        f'<td data-label="下次／頻率" class="src-times">{nxt_html}</td>'
+        f'<td data-label="快照時的排程" class="src-times">{nxt_html}</td>'
         f'<td data-label="最新內容" class="src-times">{latest_html}</td>'
         f'<td data-label="錯誤" class="src-errcell">{err_html}</td>'
         "</tr>"
@@ -662,7 +670,7 @@ def _sources(status: Dict[str, Any], data) -> str:
         '<div class="table-wrap src-wrap"><table class="table src-table" id="src-table"><thead><tr>'
         '<th scope="col">來源／帳號</th><th scope="col">抓取方式</th>'
         '<th scope="col" data-sort="status" aria-sort="ascending">狀態</th>'
-        '<th scope="col" data-sort="success">最近抓取</th><th scope="col">下次／頻率</th>'
+        '<th scope="col" data-sort="success">最近抓取</th><th scope="col">快照時的排程</th>'
         '<th scope="col" data-sort="latest">最新內容</th><th scope="col">錯誤</th>'
         f"</tr></thead><tbody>{body}</tbody></table></div>"
         '<div class="src-empty" hidden>'
@@ -690,12 +698,12 @@ def render(data) -> None:
     lede = ("每個監看帳號的抓取排程、最近結果與錯誤。抓取成功與「有沒有新內容」分開判斷；"
             "本頁只呈現紀錄，不會為了顯示正常而修改資料。")
     if not status:
-        body = S.page_head("資料來源狀態", S.esc(lede), actions, eyebrow="資料管線") + S.render_empty(
-            "尚無狀態資料", "site/api/status.json 尚未產生；請先執行 scripts/build_status_page.py。")
+        body = S.page_head("資料來源狀態", S.esc(lede), actions, eyebrow="資料管線") + S.snapshot_notice(
+            None, runtime) + S.render_empty("尚無狀態資料", "這份快照未提供資料來源狀態。")
     else:
         body = (
             S.page_head("資料來源狀態", S.esc(lede), actions, eyebrow="資料管線")
-            + _headline(status)
+            + _headline(status, runtime)
             + _plain_summary(status)
             + _overview(status)
             # Long engineering sections fold away; the summary cards above answer the reader's question.
