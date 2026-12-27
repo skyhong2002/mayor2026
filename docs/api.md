@@ -2,21 +2,31 @@
 
 公開說明頁：<https://mayor2026.observe.tw/api/>（`scripts/render/apidocs.py`）。本文件是維運面的對照。
 
-## 運作方式
+## Cloudflare Pages 封存站
 
-正式站（2026-10-29 起）：Cloudflare Tunnel（sky-server）→ Dokploy traefik → nginx 容器
-`mini-w1-mayor2026-6lzstg-web-1`，靜態根目錄 `/srv/mayor2026/published/current`（排程：systemd
-`mayor2026-pipeline.timer`，以 `/srv/mayor2026/compose.yml` 的 pipeline 容器執行本 checkout）。
+本站已於 2026 年 11 月 30 日停止更新。[封存狀態與驗證](../deploy/github-pages.md)列出唯讀查核步驟。
+JSON、CSV 與 RSS 均為靜態檔案，網址中的 `limit`、`offset`、`fields` 與其他篩選參數會被忽略。
+例如 [latest.json?limit=1](https://mayor2026.observe.tw/api/latest.json?limit=1) 仍回傳 100 則。請在下載後自行切片。
 
-- 不帶 query string 的 `/api/*.json`、`/feeds/*.json`：nginx 直接送靜態檔（加 CORS）。
-- 帶 query string 的請求，以及兩個虛擬端點 `/api/posts.json`、`/api/elections/2026/candidates.json`：
-  nginx 轉給 `scripts/api_server.py`（容器 `mayor2026-api`，`dokploy-network` 上的 `:8341`）。
-  它只讀 `published/current`（依 symlink 實際指向的 release 快取），發布新快照後自動換用新資料，不需重啟。
+```js
+const response = await fetch("https://mayor2026.observe.tw/api/latest.json");
+const { posts } = await response.json();
+console.log(posts.slice(0, 1));
+```
+
+全站貼文 `/api/posts.json` 與候選人平面列表 `/api/elections/2026/candidates.json` 也已保存為完整靜態檔案。
+
+## 歷史參考：動態 API 服務
+
+以下參數、回應格式與部署指令僅適用於舊版 `scripts/api_server.py`。封存站不執行此服務。
+
+舊版反向代理直接提供靜態檔案，並將帶查詢參數的請求與兩個彙總端點交由 `scripts/api_server.py` 處理。
+
 - 回應保留靜態檔結構；列表被切片，`count` 改為回傳筆數，另加 `total`、`offset`、`limit`、`next`。
 - CORS：`Access-Control-Allow-Origin: *`。
 - 參數錯誤或端點不支援的參數 → 400 JSON；未知參數名稱（如 `?v=`）忽略。
 
-## 參數
+### 動態服務參數
 
 共通（所有列表端點）：`limit`、`offset`、`fields=a,b,c`。
 
@@ -42,17 +52,17 @@
 
 縣市巢狀檔 `/api/elections/2026/<county>.json` 與非列表端點不接受參數（400，訊息指向平面列表）。
 
-## 範例
+### 動態服務範例路徑
 
 ```text
-https://mayor2026.observe.tw/api/latest.json?limit=10
-https://mayor2026.observe.tw/api/posts.json?city=taipei&topic=交通&since=2026-11-01&limit=20
-https://mayor2026.observe.tw/api/posts/chiang-wanan.json?platform=facebook&limit=5&fields=id,text,url,postedAt
-https://mayor2026.observe.tw/api/elections/2026/candidates.json?county=taipei&category=municipal-mayor&sort=number
-https://mayor2026.observe.tw/api/elections/2026/candidates.json?county=hsinchu-city&category=county-councilor&limit=50&offset=50
+/api/latest.json?limit=10
+/api/posts.json?city=taipei&topic=交通&since=2026-11-01&limit=20
+/api/posts/chiang-wanan.json?platform=facebook&limit=5&fields=id,text,url,postedAt
+/api/elections/2026/candidates.json?county=taipei&category=municipal-mayor&sort=number
+/api/elections/2026/candidates.json?county=hsinchu-city&category=county-councilor&limit=50&offset=50
 ```
 
-## 部署（sky-server）
+### 舊版部署紀錄
 
 設定檔在 `deploy/sky-server/`，正式機的副本在 `/srv/mayor2026/`：
 

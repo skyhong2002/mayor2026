@@ -24,13 +24,13 @@
    驗證失敗不得發佈。
 3. 執行狀態看 `site/api/pipeline-runtime.json` 或 `/status/` 頁。
 
-## 部署
+## 封存與部署
 
-- 原始檔（`data/`、`scripts/`、`site/assets`、`site/templates`）commit 到 `main`。
-- 生成輸出（`site/api`、`site/feeds`、`site/status`、各候選人頁、sitemap 等）只進 `gh-pages`，
-  由 `scripts/publish_github_pages.py` 發布；不要 commit 回 `main`。
+- 正式站已封存，由 Cloudflare Pages 提供靜態檔案。抓取與發布排程已停止。
+- 驗證方式見[封存狀態與驗證](../deploy/github-pages.md)。不要為驗證啟用排程、執行管線或發布至 `gh-pages`。
+- `main` 保存原始碼與人工維護來源。生成的頁面、API、RSS 及 sitemap 不提交至 `main`。
 
 ## 資料保存原則
 
-`data/feeds/social_feed_inbox.jsonl` 與 `social_candidates.jsonl` 刻意追蹤進 git——候選人刪文
+`data/feeds/social_feed_inbox.jsonl` 與 `social_candidates.jsonl` 由獨立的 `data` 分支保存——候選人刪文
 本身就是需要留存的紀錄。只能 append，不要改寫歷史列。
